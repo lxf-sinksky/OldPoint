@@ -12,14 +12,31 @@ import zombie.ui.UIManager;
 
 /** Adapts vanilla camera pan to the overhead view. */
 public final class AimCamera {
+    /** UIManager's UI lists change on the main thread; the render thread reads this copy instead. */
+    private static volatile boolean uiForcesCursor;
+
     private AimCamera() {}
 
+    /** Called on the main thread each overhead frame. */
+    static void sampleUi() {
+        uiForcesCursor = UIManager.isForceCursorVisible();
+    }
+
+    /**
+     * Whether vanilla would hide the mouse pointer while aiming (IsoPlayer.updateCursorVisibility): aiming, alive,
+     * "Show cursor while aiming" off, a visible iso cursor and no UI forcing the cursor.
+     */
     public static boolean hidePointer() {
         var player = IsoPlayer.getInstance();
+        Core core = Core.getInstance();
         return CameraController.topDownActive()
                 && player != null
+                && player.getPlayerNum() == 0
                 && player.isAiming()
                 && !player.isDead()
+                && !core.getOptionShowCursorWhileAiming()
+                && core.getIsoCursorVisibility() != 0
+                && !uiForcesCursor
                 && !GameTime.isGamePaused()
                 && !SettingsWindow.shown()
                 && !Pointer.overUI();
@@ -29,7 +46,10 @@ public final class AimCamera {
         Core core = Core.getInstance();
         boolean drivingPan = player.getVehicle() != null
                 && (core.getOptionPanCameraWhileDriving() || core.getOptionPanCameraWhileAiming());
-        if (player.isDead() || (!drivingPan && (!core.getOptionPanCameraWhileAiming()
+        // Vanilla PlayerCamera pans for a controller whenever it is held with RB, whatever "Pan camera while
+        // aiming" says; that option only covers the mouse.
+        boolean pad = GamepadAim.bound(player);
+        if (player.isDead() || (!drivingPan && ((!pad && !core.getOptionPanCameraWhileAiming())
                 || SettingsWindow.shown() || UIManager.isModalVisible() || GameTime.isGamePaused()))) {
             return;
         }
@@ -52,7 +72,9 @@ public final class AimCamera {
                         / Math.max(1, IsoCamera.getScreenHeight(index))
                         / Math.max(0.01f, core.getZoom(index));
         float px = camera.rightClickX * pixels, py = camera.rightClickY * pixels;
-        if (GamepadAim.bound(player) && player.getVehicle() == null) {
+        // Without a target lock, use vanilla's own controller pan (aiming or looking, RB held, right stick), which
+        // PlayerCamera has already eased into rightClickX/Y.
+        if (pad && player.getVehicle() == null && GamepadAim.targetFor(player) != null) {
             if (!player.isAiming() && !player.isPrecisionAimKeyDown()) {
                 return;
             }
@@ -122,26 +144,6 @@ public final class AimCamera {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) boolean result) {
             if (Bridge.keepAimCursor()) {
-                result = false;
-            }
-        }
-    }
-
-    @Patch(className = "zombie.input.Mouse", methodName = "isCursorVisible", strictMatch = false)
-    public static final class SoftwareCursorPatch {
-        @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) boolean result) {
-            if (AimCamera.hidePointer()) {
-                result = false;
-            }
-        }
-    }
-
-    @Patch(className = "zombie.core.opengl.RenderThread", methodName = "isCursorVisible", strictMatch = false)
-    public static final class HardwareCursorPatch {
-        @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) boolean result) {
-            if (AimCamera.hidePointer()) {
                 result = false;
             }
         }

@@ -16,8 +16,15 @@ import viewpoint.upscale.UpscaleFrame;
 /** Keeps overhead projection depth, reconstruction uniforms and temporal inputs on the same near plane. */
 public final class ProjectionDepth {
     static final float NEAR = 2.0f;
-    private static final float FAR = 400.0f;
-    private static final Map<SceneData, Float> overheadScenes = Collections.synchronizedMap(new WeakHashMap<>());
+    /** The far plane for every view whose ground stays within it. */
+    static final float FAR = 400.0f;
+    /** Upper bound when a flat view reaches far ground or the horizon; keeps distant depth precise. */
+    static final float MAX_FAR = 2000.0f;
+    private static final float MIN_GROUND_ANGLE = (float) Math.toRadians(0.5);
+
+    private record Depth(float near, float far) {}
+
+    private static final Map<SceneData, Depth> overheadScenes = Collections.synchronizedMap(new WeakHashMap<>());
     private static Field irisProjection;
     private static Field irisFar;
     private static Field irisValues;
@@ -27,9 +34,12 @@ public final class ProjectionDepth {
     static boolean capture(Frame frame, boolean overhead) {
         if (overhead) {
             float near = NEAR;
-            depthRange(frame.scene.projection, near, FAR);
-            Float previous = overheadScenes.put(frame.scene, near);
-            return previous == null || previous.floatValue() != near;
+            float far = far(CameraController.overheadPitch(),
+                    Layout.distance(zombie.core.Core.getInstance().getScreenHeight(), zombie.core.Core.getTileScale(),
+                            Zoom.factor()));
+            depthRange(frame.scene.projection, near, far);
+            Depth previous = overheadScenes.put(frame.scene, new Depth(near, far));
+            return previous == null || previous.near() != near;
         } else {
             // Viewpoint has already rebuilt this reused frame's native projection before camera capture.
             overheadScenes.remove(frame.scene);
@@ -37,8 +47,33 @@ public final class ProjectionDepth {
         }
     }
 
+    /**
+     * The far plane for an overhead camera at this pitch and distance from the look target. It stays at FAR unless
+     * the top edge of the view meets the ground beyond it, then reaches just past that ground, up to MAX_FAR.
+     */
+    static float far(float pitch, float distance) {
+        if (!Float.isFinite(pitch) || !Float.isFinite(distance) || distance <= 0) {
+            return FAR;
+        }
+        double height = distance * Math.sin(-pitch);
+        double topEdge = -pitch - Layout.FOV / 2;
+        if (topEdge < MIN_GROUND_ANGLE) {
+            return MAX_FAR;
+        }
+        // Depth along the view axis where the top edge of the view meets the ground, plus a margin.
+        double depth = height / Math.sin(topEdge) * Math.cos(Layout.FOV / 2);
+        double wanted = depth * 1.1 + 20;
+        return (float) Math.max(FAR, Math.min(MAX_FAR, wanted));
+    }
+
     private static Float near(FrameContext frame) {
-        return frame == null ? null : overheadScenes.get(frame.scene);
+        Depth depth = frame == null ? null : overheadScenes.get(frame.scene);
+        return depth == null ? null : depth.near();
+    }
+
+    private static Float far(FrameContext frame) {
+        Depth depth = frame == null ? null : overheadScenes.get(frame.scene);
+        return depth == null ? null : depth.far();
     }
 
     static void depthRange(Matrix4f projection, float near, float far) {
@@ -49,8 +84,9 @@ public final class ProjectionDepth {
 
     public static void cameraUniforms(GlProgram program, FrameContext frame) {
         Float near = near(frame);
-        if (near != null && program.has("uCamera")) {
-            program.set("uCamera", near, FAR, 1.0f / frame.scene.projection.m00(),
+        Float far = far(frame);
+        if (near != null && far != null && program.has("uCamera")) {
+            program.set("uCamera", near, far, 1.0f / frame.scene.projection.m00(),
                     1.0f / frame.scene.projection.m11());
         }
     }

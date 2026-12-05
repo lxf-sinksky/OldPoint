@@ -79,7 +79,7 @@ def main():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding='utf-8')
         sources.append(str(path))
-    sources += [str(ROOT / 'java/src/oldpoint/viewpoint' / name) for name in ('Zoom.java', 'WheelCycle.java')]
+    sources += [str(ROOT / 'java/src/oldpoint/viewpoint' / name) for name in ('Zoom.java', 'WheelCycle.java', 'Layout.java')]
     jar = ROOT / 'java/build/OldPoint.jar'
     subprocess.run([str(args.jdk / 'bin/javac.exe'), '--release', '17', '-encoding', 'UTF-8',
                     '-cp', str(jar), '-d', str(classes), *sources], check=True)

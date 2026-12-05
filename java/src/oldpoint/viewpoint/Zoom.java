@@ -3,6 +3,7 @@ package oldpoint.viewpoint;
 import zombie.input.GameKeyboard;
 import zombie.core.Core;
 import zombie.input.Mouse;
+import zombie.characters.IsoPlayer;
 import zombie.ui.UIManager;
 import viewpoint.platform.SettingsWindow;
 
@@ -112,6 +113,18 @@ public final class Zoom {
     public static synchronized boolean scroll(int player, int direction) {
         if (!CameraController.topDownActive() || player != 0) {
             return false;
+        }
+        // A controller zooms through the Back-button wheel, which calls doZoomScroll directly. Apply it here, as
+        // vanilla does; the mouse wheel never reaches this for a controller player.
+        IsoPlayer owner = IsoPlayer.players[0];
+        if (owner != null && GamepadAim.bound(owner)) {
+            if (direction != 0 && !SettingsWindow.shown()) {
+                // One wheel press is one vanilla zoom level, about a quarter: three smooth wheel notches or one step.
+                for (int i = stepped ? 1 : 3; i > 0; i--) {
+                    adjust(direction);
+                }
+            }
+            return true;
         }
         // The generic event/native-input route owns the wheel. Core may be
         // skipped, called twice, or called by another camera mod independently.

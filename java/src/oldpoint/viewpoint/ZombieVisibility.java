@@ -12,8 +12,16 @@ import zombie.iso.IsoMovingObject;
 public final class ZombieVisibility {
     private static Field modelRange;
     private static boolean reported;
+    private static volatile float panX, panY;
 
     private ZombieVisibility() {}
+
+    /** Aim pan of the overhead look target, so the view cone follows what is actually on screen. */
+    static void setPan(float x, float y) {
+        boolean finite = Float.isFinite(x) && Float.isFinite(y);
+        panX = finite ? x : 0;
+        panY = finite ? y : 0;
+    }
 
     public static boolean wanted(IsoMovingObject object, IsoPlayer player, boolean original) {
         if (!CameraController.topDownActive() || !(object instanceof IsoZombie) || player == null) {
@@ -36,6 +44,8 @@ public final class ZombieVisibility {
                             object.getX() - player.getX(),
                             object.getY() - player.getY(),
                             (object.getZ() - player.getZ()) * 2.4494896f + 0.9f,
+                            panX,
+                            panY,
                             View.cameraX,
                             View.cameraY,
                             View.cameraUp,
@@ -48,6 +58,27 @@ public final class ZombieVisibility {
             }
             return seen && original;
         }
+    }
+
+    /**
+     * The model range stays centred on the player, while the view cone is centred on the look target, which aiming
+     * can pan well away from the player.
+     */
+    public static boolean inView(
+            float x,
+            float y,
+            float z,
+            float panX,
+            float panY,
+            float cameraX,
+            float cameraY,
+            float cameraUp,
+            float range,
+            float aspect) {
+        if (x * x + y * y > range * range) {
+            return false;
+        }
+        return inView(x - panX, y - panY, z, cameraX, cameraY, cameraUp, Float.POSITIVE_INFINITY, aspect);
     }
 
     public static boolean inView(

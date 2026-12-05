@@ -168,9 +168,11 @@ final class TiltShift {
             glUniform2f(texelLocation, 1.0f / width, 1.0f / height);
             float center = 1f - focus / 100f;
             var player = follow ? zombie.characters.IsoPlayer.getInstance() : null;
-            if (follow && player != null && Pointer.project(player.getX(), player.getY(),
+            // project() returns pixels in the projection's own view, which split-screen makes smaller than the window.
+            int viewHeight = Pointer.projectionHeight();
+            if (follow && player != null && viewHeight > 0 && Pointer.project(player.getX(), player.getY(),
                     Pointer.groundHeight(player.getZ()) + 0.35, point, 0)) {
-                center = Math.max(0f, Math.min(1f, 1f - point[1] / zombie.core.Core.getInstance().getScreenHeight()));
+                center = Math.max(0f, Math.min(1f, 1f - point[1] / viewHeight));
             }
             glUniform2f(bandLocation, center, band / 200f);
             glUniform2f(radiiLocation, (float) upper, (float) lower);

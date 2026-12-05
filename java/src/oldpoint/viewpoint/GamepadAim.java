@@ -59,14 +59,13 @@ final class GamepadAim {
     }
 
     private boolean resolve(IsoPlayer p, int width, int height, Vector2 out) {
-        // Viewpoint suppresses the vanilla aiming-axis query while PadLook owns the stick.
-        // Read the assigned controller axes directly, as PadLook does for its camera.
+        // Read the stick vanilla aims with, so remapped controllers and vanilla's dead zone apply.
         int id = viewpoint.input.PadLook.bind(p);
-        var input = zombie.GameWindow.GameInput;
-        if (id < 0 || input.getAxisCount(id) < 4) {
+        if (id < 0) {
             return false;
         }
-        out.set(input.getAxisValue(id, 2), input.getAxisValue(id, 3));
+        var joypads = zombie.input.JoypadManager.instance;
+        out.set(joypads.getAimingAxisX(id), joypads.getAimingAxisY(id));
         float x = out.x, y = out.y;
         float length = out.getLength();
         resetIfIdle(p);
@@ -132,7 +131,7 @@ final class GamepadAim {
 
     private boolean eligible(IsoPlayer p, IsoZombie z) {
         return !z.isDead() && z.getCurrentSquare() != null && z.getCell() == p.getCell()
-                && (int) z.getZ() == (int) p.getZ() && z.getCurrentSquare().isCanSee(p.getIndex());
+                && Math.floor(z.getZ()) == Math.floor(p.getZ()) && z.getCurrentSquare().isCanSee(p.getIndex());
     }
 
     private final float[] feet = new float[2];
@@ -217,7 +216,7 @@ final class GamepadAim {
 
     private float score(IsoPlayer p, IsoZombie z, float cx, float cy, float x, float y, float span) {
         if (z.isDead() || z.getCurrentSquare() == null || z.getCell() != p.getCell()
-                || (int) z.getZ() != (int) p.getZ() || p.DistToSquared(z) > 400
+                || Math.floor(z.getZ()) != Math.floor(p.getZ()) || p.DistToSquared(z) > 400
                 || !z.getCurrentSquare().isCanSee(p.getIndex())) {
             return Float.POSITIVE_INFINITY;
         }

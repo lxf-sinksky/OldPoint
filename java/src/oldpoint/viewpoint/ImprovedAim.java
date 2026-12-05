@@ -24,6 +24,18 @@ public final class ImprovedAim {
 
     private record Hit(boolean head, long time, long killed) {}
 
+    /** The game reuses IsoZombie objects; a kill this old belongs to the object's previous life. */
+    private static final long REUSED_AFTER = 5_000_000_000L;
+
+    private static Hit current(IsoZombie zombie, long now) {
+        Hit previous = hits.get(zombie);
+        if (previous != null && previous.killed > 0 && now - previous.killed > REUSED_AFTER) {
+            hits.remove(zombie);
+            return null;
+        }
+        return previous;
+    }
+
     private static final java.util.Map<IsoZombie, Hit> hits = new java.util.WeakHashMap<>();
     private static final java.util.Map<IsoZombie, Long> pendingDeaths = new java.util.WeakHashMap<>();
     private static final long KILL_DURATION = 250_000_000L;
@@ -184,7 +196,7 @@ public final class ImprovedAim {
             long now = System.nanoTime();
             headHit = bodyPart == BodyPartType.Head;
             hitUntil = now + 100_000_000L;
-            Hit previous = hits.get(zombie);
+            Hit previous = current(zombie, now);
             long killed = previous == null ? 0 : previous.killed;
             hits.put(zombie, new Hit(headHit, now, killed));
             Long death = pendingDeaths.remove(zombie);
@@ -206,7 +218,7 @@ public final class ImprovedAim {
             return;
         }
         long now = System.nanoTime();
-        Hit previous = hits.get(zombie);
+        Hit previous = current(zombie, now);
         if (previous != null && previous.killed > 0) {
             return;
         }

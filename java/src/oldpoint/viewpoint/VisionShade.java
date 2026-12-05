@@ -131,7 +131,7 @@ public final class VisionShade {
                 (float) (-v.x() - scene.originX),
                 (float) (v.z() * 2.4494896 - scene.originY),
                 (float) (-v.y() - scene.originZ));
-        program.set("uOPVisionHeading", v.heading(), (float) Math.toRadians(v.degrees()) * 0.5f);
+        program.set("uOPVisionHeading", v.shadeHeading(), (float) Math.toRadians(v.degrees()) * 0.5f);
         program.set("uOPVisionOrigin", (float) scene.originX, (float) scene.originY, (float) scene.originZ);
         VisionSystem.LineOfSight sight = VisionSystem.sight(scene);
         if (sight == null || !SightBits.set(program, sight)) {

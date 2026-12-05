@@ -13,7 +13,7 @@ import zombie.iso.Vector2;
 @Exposer.LuaClass(name = "OldPointBridge")
 public final class Bridge {
     static {
-        System.out.println("[OldPoint] loaded build 0.6.161: Viewpoint 0.1.7, game 42.22");
+        System.out.println("[OldPoint] loaded build 0.6.162: Viewpoint 0.1.7, game 42.22");
     }
 
     private Bridge() {}
@@ -242,6 +242,11 @@ public final class Bridge {
 
     public static void drawImprovedAim() {
         ImprovedAim.draw();
+    }
+
+    public static void setSearchOverlay(boolean on, double radius, double darkness, double desaturation,
+            double blur) {
+        SearchShade.setSearch(on, radius, darkness, desaturation, blur);
     }
 
     public static void improvedAimHit(Object target, Object attacker, Object bodyPart, Object weapon) {
@@ -632,7 +637,7 @@ public final class Bridge {
     public static final class AimHardwareCursorPatch {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) boolean result) {
-            if (Bridge.improvedAimVisible()) {
+            if (Bridge.improvedAimVisible() || AimCamera.hidePointer()) {
                 result = false;
             } else if (Bridge.keepAimCursor()) {
                 result = true;
@@ -644,7 +649,7 @@ public final class Bridge {
     public static final class AimSoftwareCursorPatch {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) boolean result) {
-            if (Bridge.improvedAimVisible()) {
+            if (Bridge.improvedAimVisible() || AimCamera.hidePointer()) {
                 result = false;
             } else if (Bridge.keepAimCursor()) {
                 result = true;
@@ -664,6 +669,21 @@ public final class Bridge {
                 @Patch.Argument(2) boolean horizontal, @Patch.Return(readOnly = false) int result) {
             if (Bridge.topDownActive()) {
                 result = Pointer.nativeReticleCoordinate(index, original, horizontal);
+            }
+        }
+    }
+
+    /**
+     * Viewpoint's controller look takes the right stick for first and third person: it turns off the vanilla aiming
+     * axis and right-stick precision aim, so aiming needs its extra Aim button. The overhead view has no look to
+     * turn, so hand the stick back to vanilla there: pushing it aims, as in the isometric view.
+     */
+    @Patch(className = "viewpoint.input.PadLook", methodName = "owns", strictMatch = false)
+    public static final class PadLookPatch {
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) boolean result) {
+            if (Bridge.topDownActive()) {
+                result = false;
             }
         }
     }
@@ -918,6 +938,7 @@ public final class Bridge {
             source = PlayerOutline.shader(path, source);
             source = VisionIndicator.shader(path, source);
             source = VisionShade.shader(path, source);
+            source = SearchShade.shader(path, source);
             source = OpeningSource.library(path, source);
             source = TreeCards.library(path, source);
             source = Interior.shader(path, source);
@@ -935,6 +956,7 @@ public final class Bridge {
             Interior.uniforms(program);
             OverheadWeather.uniforms(program);
             VisionShade.uniforms(program);
+            SearchShade.uniforms(program);
         }
     }
 

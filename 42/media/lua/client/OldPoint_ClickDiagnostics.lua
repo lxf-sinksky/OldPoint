@@ -1,6 +1,8 @@
 -- Record the object delivered to vanilla's handler, without changing its action.
 -- Tile-owner outlines can include several objects and are not an object ID.
 local function recordClick(object)
+    -- Diagnostics only: log clicks when the player has enabled OldPoint's debug menu.
+    if not OldPointDebugMenuEnabled then return end
     if not OldPointBridge or not OldPointBridge.topDownActive
             or not OldPointBridge.topDownActive() or not object then return end
     local player = getSpecificPlayer(0)

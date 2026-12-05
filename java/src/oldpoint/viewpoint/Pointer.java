@@ -160,6 +160,12 @@ public final class Pointer {
     }
 
     /** Project a game-space overlay point with the captured overhead view, without allocations. */
+    /** Height in pixels of the view project() maps into, or 0 before the first overhead frame. */
+    static int projectionHeight() {
+        Projection p = projection;
+        return p == null ? 0 : p.height;
+    }
+
     static boolean project(double x, double y, double z, float[] out, int offset) {
         Projection p = projection;
         if (p == null) {

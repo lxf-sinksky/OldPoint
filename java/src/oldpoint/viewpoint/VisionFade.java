@@ -13,11 +13,16 @@ import zombie.characters.IsoZombie;
 public final class VisionFade {
     private static final double FADE_IN_NANOS = 200_000_000.0;
     private static final double FADE_OUT_NANOS = 2_000_000_000.0;
+    /** States advance every frame while a zombie is in model range. */
+    private static final long STALE_NANOS = 1_000_000_000L;
+    /** A reused zombie object reappears at a new spawn point; a stalled frame leaves zombies near where they were. */
+    private static final float MOVED_SQUARED = 2f * 2f;
     private static final Map<IsoZombie, State> states = new WeakHashMap<>();
 
     private static final class State {
         float alpha;
         long at;
+        float x, y;
         boolean captured, visible;
     }
 
@@ -49,7 +54,16 @@ public final class VisionFade {
 
     private static State advance(IsoZombie zombie, IsoPlayer player) {
         long now = System.nanoTime();
-        State state = states.computeIfAbsent(zombie, key -> new State());
+        State state = states.get(zombie);
+        // The game reuses IsoZombie objects. A state left from an earlier life, or from
+        // before the zombie left model range, must not replay its old fade. A long frame
+        // stall alone (loading, alt-tab) keeps the state, so visible zombies do not re-fade.
+        if (state == null || now - state.at > STALE_NANOS && moved(state, zombie)) {
+            state = new State();
+            states.put(zombie, state);
+        }
+        state.x = zombie.getX();
+        state.y = zombie.getY();
         boolean visible = VisionSystem.visible(zombie, player);
         // Integrate the previous target before changing direction. Repeated
         // culling/capture queries in one frame cannot accelerate the transition.
@@ -62,6 +76,11 @@ public final class VisionFade {
         return state;
     }
 
+    private static boolean moved(State state, IsoZombie zombie) {
+        float dx = zombie.getX() - state.x, dy = zombie.getY() - state.y;
+        return !(dx * dx + dy * dy <= MOVED_SQUARED);
+    }
+
     public static synchronized boolean wanted(IsoZombie zombie, IsoPlayer player) {
         State state = advance(zombie, player);
         return state.visible || state.alpha > 0;
@@ -69,7 +88,9 @@ public final class VisionFade {
 
     public static synchronized boolean retained(IsoZombie zombie) {
         State state = states.get(zombie);
-        return state != null && state.alpha > 0;
+        return state != null
+                && state.alpha > 0
+                && (System.nanoTime() - state.at <= STALE_NANOS || !moved(state, zombie));
     }
 
     public static synchronized float captured(IsoZombie zombie, IsoPlayer player) {

@@ -42,6 +42,7 @@ final class CameraCapture {
 
             return Rc2OrbitInterpolation.capture(false, frame);
         }
+        AimCamera.sampleUi();
         IsoGameCharacter player = (IsoGameCharacter) character;
         float orbitYaw = CameraController.captureYaw();
         frame.viewYaw = orbitYaw;
@@ -55,9 +56,13 @@ final class CameraCapture {
         float dx = (float) (-Math.cos(orbitYaw) * Math.cos(frame.viewPitch));
         float dy = (float) Math.sin(frame.viewPitch);
         float dz = (float) (-Math.sin(orbitYaw) * Math.cos(frame.viewPitch));
+        float unpannedX = frame.eyeX;
+        float unpannedZ = frame.eyeZ;
         if (player instanceof zombie.characters.IsoPlayer local) {
             AimCamera.pan(frame, local, distance, dx, dy, dz);
         }
+        // The same world axes as View.cameraX/Y and TreeClearing's camera point.
+        ZombieVisibility.setPan(unpannedX - frame.eyeX, unpannedZ - frame.eyeZ);
         // World X/Y point toward the camera along this horizontal direction.
         TreeClearing.capture(
                 frame,
