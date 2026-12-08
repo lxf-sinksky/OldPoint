@@ -1,3 +1,28 @@
+# Viewpoint Surface Fix Ceiling Compatibility
+
+Surface Fix adds supplemental ceilings through `RoomCeilings.capture` / `captureRoof` and `vpinteriors.Vp.emit`. These are ordinary recipe meshes, not necessarily separate roof objects; some are submitted above the current floor with a 0.008 downward surface offset. OldPoint previously lacked source information for this path, so source floor alone could not hide them reliably.
+
+## Compatibility Strategy
+
+`SurfaceCeilings` adds optional patches without linking Surface Fix types or changing its JAR:
+
+1. Enter a nestable thread-local scope only during `RoomCeilings.capture` and `captureRoof`, including cleanup on exceptions.
+2. Preserve existing `Vp.emit` flags and add `GeneratedRoofs.TAG` for existing roof-hiding rules.
+3. Leave ROOTED/STANDING geometry unchanged to avoid conflicts with root-position encoding.
+4. Retain existing selected room/building scope, walkable-floor protection and near/far shaders; do not expand height thresholds or disable ceilings globally.
+
+Viewpoint passes flags through `WorldMesher.emit` into `Recipe.Op.flags`, and `Cook.Builder.emit` retains the relevant high bits. Without Surface Fix the optional patches have no target and add no compile-time dependency.
+
+## Regression Checks
+
+Run `scripts/test-surface-ceilings.ps1` with the standard dependency arguments or `.local/environment.psd1`. Optionally pass `-SurfaceFix <path-to-ViewpointInteriorSurfaces.jar>` to inspect an installed mod. This builds the repository's distribution JAR but does not deploy it to the game.
+
+`SurfaceCeilingsTest` replays the submission boundary and inlines production patches to check cross-package access, flag preservation, root-position bits, nested scopes and cleanup. Surface Fix is not required by default; passing its JAR additionally checks real method signatures and executes `mappedVertices`.
+
+Previous local validation observed the source-tag assertion fail before the fix and pass after it, and inspected the Surface Fix 1.0 JAR and its 0.008 downward geometry offset. Hook and occlusion suites passed at that earlier point. This does not replace in-game acceptance or establish compatibility with all supplemental walls, frames, or other Surface Fix features.
+
+---
+
 # Viewpoint Surface Fix 天花板兼容
 
 Surface Fix 的 `RoomCeilings.capture` / `captureRoof` 通过 `vpinteriors.Vp.emit` 添加补充天花板。它们是普通 recipe 网格，不一定有独立屋顶对象；部分网格由当前层 recipe 提交到上方，表面向下偏移 0.008。OldPoint 原先没有捕获这条路径的屋顶来源信息，单靠源楼层无法可靠隐藏。

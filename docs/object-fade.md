@@ -1,3 +1,37 @@
+# Shared Furniture and Object Fade
+
+Different rendering representations of one object share opacity and progression. The current implementation uses pixel fade, not whole-object alpha blending.
+
+## Behavior
+
+The same `IsoObject`'s body, overlay, attached parts, model-pack and sprite fallback representations, and standalone rigid-model submeshes consume one opacity advanced at capture time. More models or draws do not accelerate the transition, and standalone models do not recompute their own targets during drawing.
+
+| Free-camera occlusion | Target opacity |
+| --- | ---: |
+| Same-room ordinary furniture blocks the player | 0.66 |
+| Furniture from another room blocks the current room and `isCanSee` is true | 0.25 |
+| Same, but `isCanSee` is false | 0 |
+| No longer occluding | 1 |
+
+Opacity levels follow native values, but the existing free-camera geometry predicate is not claimed to match native fixed-view selection. Doors, windows and nearby outdoor objects retain their existing target levels while sharing object transitions. Attached sprites belonging to structural walls retain wall clipping instead of fading the whole wall as furniture.
+
+`ObjectOpacity` uses elapsed capture time: opacity falls by at most 1 per second, recovers indoors by at most 7 per second and outdoors by at most 3.5 per second. The relative recovery/fade rate is informed by native ordinary objects; absolute times are project parameters, not a claim about a particular native path. One interval is capped at 0.25 seconds to avoid a jump after long pauses.
+
+## Implementation
+
+- `OpeningFade.capture` caches geometry targets and associates representations needing whole-object fading with their owner; it keeps other representations of the same object so they change together.
+- `ObjectFade.capture` runs on every `Interior.capture`, even when geometry is cached. It combines the strongest target per object and shares the resulting value across representations.
+- Once a target disappears, previous source bindings remain until full opacity returns. Scene, player, or floor changes clear old state; published frame snapshots are not mutated by subsequent updates.
+- `OpeningModels` reads snapshot opacity for all rigid submeshes. `OcclusionShaders` uses Viewpoint's `fadeNoise()` and `noise >= opacity` convention, without whole-object alpha blending.
+
+Wall contours still switch directly and structural roof/upper-floor culling remains. Loose objects on counters do not yet inherit supporting-object opacity; special native transparency branches are not all covered.
+
+## Validation
+
+`scripts/test.ps1 -Suite Occlusion` exercises capture and consumption, including shared representations, cached progression, restoration, snapshots, reclamation, context isolation and frame rates; see [tests](../java/tests/README.md). Offline tests do not replace in-game acceptance. Countertop item inheritance, true native alpha blending and Iris-specific adaptation are outside the current shared-state contract.
+
+---
+
 # 家具与物体模型统一消隐
 
 同一物体的不同绘制表示共享透明度与推进速度。当前使用像素消隐，不使用整物体透明混合通道。

@@ -1,17 +1,84 @@
+# Architecture
+
+OldPoint extends Viewpoint with an overhead camera, aiming and interaction adaptation, and building and object occlusion. Game and Viewpoint types come from external dependencies. Lua input, events, and UI live in [`42/media/lua/client/`](../42/media/lua/client/); Java production code is in one [`oldpoint.viewpoint`](../java/src/oldpoint/viewpoint/) package. The following are responsibilities, not separate packages or build modules.
+
+| Module | Responsibility |
+| --- | --- |
+| `Bridge` | Exposes `OldPointBridge` to Lua and hosts camera, input, drawing, and shader hooks. |
+| `OldPoint_Options.lua`, `SettingsMirror` | Mod options, mirrored Viewpoint settings, and change synchronization. |
+| `CameraController`, `ViewpointCameraAdapter` | Mode transitions and remembered orientation; reflective access to Viewpoint camera internals. |
+| `OrbitInput`, `ResetMotion`, `Zoom`, `Layout` | Orbit input, cursor restoration, transitions, zoom and geometry. |
+| `ProjectionDepth`, `TiltShift` | Scene depth parameters and tilt-shift post-processing. |
+| `CameraCapture`, `CameraDrawing` | Publish camera snapshots per Frame; bind and read them on the drawing thread. |
+| `Pointer`, `MouseInteraction`, `WorldContext` | Screen-to-world picking and mouse/context-menu interaction. |
+| `GamepadAim`, `GamepadCursorMotion`, `HeldControllerAim`, `BallisticsAim` | Controller cursor, held aim, and ballistic aiming. |
+| `ControllerCameraControl`, `ControllerItemMenu`, `ControllerLootGroup` | Controller camera panel, item menu, and same-square groups; Lua supplies panel and menu behavior. |
+| `ControllerLootNavigation`, `BackpackPanel`, `OldPoint_ControllerBackpack.lua` | Controller navigation across loot and backpack panels, with Lua inventory actions. |
+| `StairView` | Tracks the viewed landing and floor during stair climbing; occlusion and vision consume that state. |
+| `SearchShade`, `OldPoint_Forage.lua` | Capture search-mode settings from Lua and supply the overhead search effect to rendering. |
+| `OverheadCompat`, `OldPoint_Furniture.lua`, `BloodFxCompat`, `VehicleArea` | Furniture cursor, add-on aiming compatibility, Blood FX ray adaptation and vehicle-use area outlines. |
+| `VisionSystem`, `VisionShade`, `VisionFade`, `ZombieVisibility` | Vision capture, out-of-view shading, fading, and visibility. |
+| `Interior`, `NativeRooms`, `NativeCutaway`, `OutdoorTargets`, `OutdoorCutaway`, `RoomWallOcclusion` | Coordinate capture and select indoor/outdoor spaces and candidate walls. |
+| `CutawayProjection`, `WallTopology`, `WallContour` | Continuous projection, physical wall adjacency, and endpoint contours. |
+| `OpeningFade`, `ObjectFade`, `ObjectOpacity` | Opening and object representations and shared opacity state. |
+| `OcclusionSnapshot`, `OcclusionRules` | Shared CPU/GPU capture result; rule packing and reuse without OpenGL. |
+| `OcclusionRendering`, `CutawayData`, `OcclusionShaders` | Drawing-thread binding, GPU upload and restoration, built-in and Iris shader transformation. |
+
+```text
+Lua → OldPointBridge → settings, camera, aiming, interaction
+game / Viewpoint → ZombieBuddy hook → public bridge → implementation
+capture hook → CameraCapture → camera snapshot
+                             → Interior → OcclusionSnapshot
+draw hook → CameraDrawing / OcclusionRendering → OcclusionRules → CutawayData
+shader hook → OcclusionShaders
+```
+
+`@Patch` methods also occur outside `Bridge`; search the entire Java package for the target class and method. ZombieBuddy inlines advice into foreign packages: advice must call public methods on public classes, with private state access kept behind those bridges. Run real inlining tests after moving hooks or changing visibility. Viewpoint owns `View.enabled`, `View.thirdPerson`, and Look state: a `cycleView` request is not confirmation of activation. FreeCam temporarily suspends overhead queries without necessarily exiting the mode.
+
+### Capture and Drawing Invariants
+
+- Camera snapshots are keyed by Frame, occlusion snapshots by SceneData; their lifetimes are separate. Publish the camera snapshot before occlusion capture.
+- Drawing reads captured state without advancing orbit or opacity. Ordinary views and `frame.onCamera` overwrite stale overhead markers on reused frames.
+- Bind a thread-local snapshot at draw start and release it at end; continue necessary cleanup even if an intermediate cleanup fails, then propagate the exception.
+- Snapshot origin, player, direction, and eye use Viewpoint rendering axes; rectangles, wall positions, and floor use game coordinates. Captured lists and tree arrays are owned by capture and treated as read-only by consumers, not fully copied each frame.
+- Packed rules hold at most 32 upper regions and 128 wall rules; identical contents reuse the packed result.
+- Orbit records the cursor before dragging, uses relative motion, and restores it within the window after Viewpoint releases capture and recenters. Horizontal input uses an 8 ms time constant and at most 0.006 radians of lag; release stops pursuit without inertia.
+
+### Room Visibility and Wall Proxies
+
+- Room-visibility changes must handle terrain, opening, and object passes together. Check an unseen room and its transition to visible in game before release. Terrain-only darkening can leave doors and models visible against black walls.
+- Treat original `ChunkMeshData` and its native buffers as borrowed: do not modify or free them. Retire only owned replacements through Viewpoint's render-thread retirement queue, keep CPU/GPU caches bounded, and retain the previous cutaway while source geometry is incomplete.
+
+See [wall cutaway](continuous-cutaway-projection.md), [object fade](object-fade.md), [development commands](../scripts/README.md), and [test coverage](../java/tests/README.md). Offline tests do not replace GPU, complete injection-chain, or in-game visual validation.
+
+---
+
 # 架构
 
 OldPoint 为 Viewpoint 增加俯视相机、瞄准与交互适配，以及建筑和物体遮挡处理。游戏与 Viewpoint 类型由外部依赖提供。
+
+输入、游戏事件与界面脚本位于 [`42/media/lua/client/`](../42/media/lua/client/)。Java 产品源码集中于 [`oldpoint.viewpoint`](../java/src/oldpoint/viewpoint/) 包；下表按职责分类，不代表已有独立包或构建模块。
 
 ## 模块职责
 
 | 模块 | 职责 |
 | --- | --- |
 | Bridge | 稳定的 `OldPointBridge` Lua 入口，以及相机、输入、绘制和着色器 Hook |
+| OldPoint_Options.lua / SettingsMirror | 游戏模组设置、Viewpoint 设置页镜像与变更同步 |
 | CameraController | 相机模式、异步进入请求、返回视角、保存朝向和旋转协调 |
 | ViewpointCameraAdapter | Viewpoint 私有方法与字段的反射绑定和调用 |
 | OrbitInput / ResetMotion | 拖动输入、光标恢复和旋转过渡 |
+| Zoom / Layout / ProjectionDepth / TiltShift | 缩放与几何换算、场景深度参数及移轴后处理 |
 | CameraCapture | 捕获相机几何，按 Frame 发布相机快照 |
 | CameraDrawing | 绘制线程绑定快照，提供相机位置、方向和居中矩阵 |
+| Pointer / MouseInteraction / WorldContext | 屏幕到世界的拾取与鼠标交互、右键菜单目标 |
+| GamepadAim / GamepadCursorMotion / HeldControllerAim / BallisticsAim | 手柄准星运动、持续瞄准与弹道瞄准适配 |
+| ControllerCameraControl / ControllerItemMenu / ControllerLootGroup | 手柄相机面板、物品菜单和同格候选归组；Lua 负责面板及菜单行为 |
+| ControllerLootNavigation / BackpackPanel / OldPoint_ControllerBackpack.lua | 手柄操作拾取和背包面板，Lua 执行物品栏动作 |
+| StairView | 跟踪楼梯上层落脚点和可见楼层，供遮挡和视野系统读取 |
+| SearchShade / OldPoint_Forage.lua | 从 Lua 取得搜索模式参数，供俯视搜索效果渲染使用 |
+| OverheadCompat / OldPoint_Furniture.lua / BloodFxCompat / VehicleArea | 家具光标、附加模组瞄准、Blood FX 射线和车辆可交互区域适配 |
+| VisionSystem / VisionShade / VisionFade / ZombieVisibility | 游戏视野取样、视野外着色与可见性相关的淡化和表现 |
 | Interior | 编排遮挡捕获，按 SceneData 保存结果，提供 CPU 遮挡查询 |
 | NativeRooms / NativeCutaway | 从游戏房间和原版可见性状态选取目标空间 |
 | OutdoorTargets / OutdoorCutaway / RoomWallOcclusion | 室内外目标、建筑与墙体候选选择 |
@@ -27,14 +94,15 @@ OldPoint 为 Viewpoint 增加俯视相机、瞄准与交互适配，以及建筑
 ## 调用方向
 
 ```text
-Lua / Hook → 相机控制与输入
+Lua → OldPointBridge → 设置、相机控制、瞄准与交互
+游戏 / Viewpoint 方法 → ZombieBuddy Hook → 公开入口 → 包内实现
 捕获 Hook → CameraCapture → 相机快照
                          → Interior → OcclusionSnapshot
 绘制 Hook → CameraDrawing / OcclusionRendering → OcclusionRules → CutawayData
 着色器 Hook → OcclusionShaders
 ```
 
-普通业务代码直接调用内部模块。`@Patch` 方法体会被 ZombieBuddy 内联到游戏或 Viewpoint 的外部包中，必须调用 public 类上的 public 方法；包内可见的控制与绘制逻辑通过公开入口访问。移动 Hook 或修改可见性时，需要执行真实内联测试。
+普通业务代码直接调用内部模块。`@Patch` 不只在 `Bridge` 中，也分布在 `ProjectionDepth`、`VisionSystem`、`ControllerLootGroup` 等模块；查找某个外部挂接点时，在整个 Java 包内搜索目标类和方法。`@Patch` 方法体会被 ZombieBuddy 内联到游戏或 Viewpoint 的外部包中，必须调用 public 类上的 public 方法；包内可见的控制与绘制逻辑通过公开入口访问。移动 Hook 或修改可见性时，需要执行真实内联测试。
 
 Viewpoint 拥有实际的 `View.enabled`、`View.thirdPerson` 和 Look 状态。发出 `cycleView` 请求不等于启用成功，由切换回调确认；FreeCam 暂时使俯视查询失效，不等同于退出模式。
 
@@ -47,6 +115,11 @@ Viewpoint 拥有实际的 `View.enabled`、`View.thirdPerson` 和 Look 状态。
 - `OcclusionSnapshot` 的 origin、player、direction、eye 使用 Viewpoint 渲染轴；矩形、墙体位置和 floor 使用游戏坐标。
 - 捕获端拥有快照列表和树网格数组；消费端按只读约定使用，不在每帧做全量深拷贝。
 - 规则表最多容纳 32 个上层区域和 128 条墙规则。内容相同时复用打包结果。
+
+## 房间可见性与墙体代理
+
+- 修改房间可见性时，必须同时处理地形、开口和物体渲染通道，并在发布前进游戏检查未见房间及其转为可见的过程。仅压暗地形可能使门和模型仍显示在黑墙前。
+- 原始 `ChunkMeshData` 和原生缓冲区是借用资源，不得修改或释放。仅通过 Viewpoint 的渲染线程回收队列释放自有替换网格；限制 CPU/GPU 缓存容量，源几何不完整时保留上一次遮挡结果。
 
 ## 相机输入
 

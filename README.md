@@ -6,37 +6,44 @@ This repository contains the source code for the OldPoint Project Zomboid mod. I
 
 ## 版本 / Version
 
-当前版本为 **0.6.156**，适配 Project Zomboid **42.22** 与 Project Viewpoint 正式版 **0.1.7**。游戏内效果仍需验证；创意工坊已发布版本可能不同。
+仓库版本以 [`42/mod.info`](42/mod.info) 的 `modversion` 为准。当前适配 Project Zomboid **42.22** 与 Project Viewpoint 正式版 **0.1.7**。仓库版本不等于已安装或已发布到创意工坊的版本。
 
-The current version is **0.6.156**, targeting Project Zomboid **42.22** and the official Project Viewpoint **0.1.7** release. In-game behavior still needs verification. The published Workshop version may differ.
+See `modversion` in [`42/mod.info`](42/mod.info) for the repository version. OldPoint targets Project Zomboid **42.22** and the official Project Viewpoint **0.1.7** release. Installed and published Workshop versions may differ.
 
 ## 依赖 / Dependencies
 
 - Project Zomboid Build 42.22
 - Project Viewpoint 0.1.7 (the 0.1.6 release is incompatible with this build)
+- PZVoxelStudioViewpoint (declared in `42/mod.info`)
 - ZombieBuddy 2.3.0 or later, for Java patching
 - JDK with `javac --release 17` support
 
 These game and mod dependencies are **not included** in this repository. Their names and APIs remain the property of their respective owners.
 
+游戏及模组依赖**不包含**在本仓库中；其名称和接口仍属于各自的所有者。
+
 ## 目录 / Layout
 
 ```text
-42/                  游戏模组目录：Lua、翻译、mod.info 和生成的 JAR
-java/src/            Java 产品源码
-java/tests/          Java 行为测试与 Python 模拟运行器
-java/build/          编译、测试和工具的生成文件（Git 忽略）
-scripts/             构建、测试入口与本机配置示例
-tools/               开发工具源码
-docs/                当前架构与遮挡设计说明
-.local/              本机依赖、配置与诊断材料（Git 忽略）
+42/                  Mod layout: Lua, translations, mod.info and generated JAR / 模组目录
+java/src/            Java production code / Java 产品源码
+java/tests/          Java tests and Python runners / 测试与模拟运行器
+java/build/          Generated build and test files, Git-ignored / 生成文件，Git 忽略
+scripts/             Build, test and local configuration / 构建、测试与本机配置
+tools/               Developer tools / 开发工具
+docs/                Architecture and design documentation / 架构与设计文档
+.local/              Local dependencies and diagnostics, Git-ignored / 本机依赖和诊断，Git 忽略
 ```
 
 `42` 是 Project Zomboid Build 42 的模组布局。Java 源码和测试按包路径组织；生成文件集中在 `java/build`。
 
+`42` follows the Project Zomboid Build 42 mod layout. Java sources and tests follow package paths; generated files live in `java/build`.
+
 ## 构建 / Build
 
 在 Windows PowerShell 中运行，并将参数换成你本机的实际路径：
+
+Run in Windows PowerShell with paths appropriate to your machine:
 
 ```powershell
 .\scripts\build.ps1 `
@@ -48,13 +55,13 @@ docs/                当前架构与遮挡设计说明
 
 构建也可读取 `.local/environment.psd1`，配置后直接运行 `.\scripts\build.ps1`。默认生成 `java/build/OldPoint.jar` 并复制到 `42/media/java/client/OldPoint.jar`；`-SkipPackage` 只生成构建产物。将 `42` 目录安装为 OldPoint 模组。`42/media/lua` 包含 Lua 源码和翻译。
 
-The script builds `42/media/java/client/OldPoint.jar`. Install the `42` directory as the OldPoint mod. Lua sources and translations are under `42/media/lua`.
+The script also reads `.local/environment.psd1`, allowing `.\scripts\build.ps1` to run without arguments once configured. It builds `java/build/OldPoint.jar` and normally copies it to `42/media/java/client/OldPoint.jar`; `-SkipPackage` builds without copying. Install the `42` directory as the OldPoint mod. Lua sources and translations are under `42/media/lua`.
 
 ## 测试与开发 / Testing and development
 
-测试入口和依赖配置见 [scripts/README.md](scripts/README.md)。测试范围见 [java/tests/README.md](java/tests/README.md)，架构见 [docs/architecture.md](docs/architecture.md)，代码风格见 [AGENTS.md](AGENTS.md)。
+初次接手或开始一项 AI 辅助开发任务，先看[项目地图](docs/project-overview.md)。测试入口和依赖配置见 [scripts/README.md](scripts/README.md)。测试范围见 [java/tests/README.md](java/tests/README.md)，架构见 [docs/architecture.md](docs/architecture.md)，项目规则见 [AGENTS.md](AGENTS.md)。
 
-Development commands and local configuration: [scripts/README.md](scripts/README.md). Test coverage and limitations: [java/tests/README.md](java/tests/README.md).
+Start with the [project map](docs/project-overview.md). Development commands and local configuration: [scripts/README.md](scripts/README.md). Test coverage and limitations: [java/tests/README.md](java/tests/README.md).
 
 ## 参与开发 / Contributing
 

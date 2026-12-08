@@ -1,3 +1,13 @@
+# Closest Zoom Follows the Native Limit
+
+OldPoint reads `Core.getMinZoom()` and follows the game's currently enabled closest zoom level. In the local game bytecode, `MultiTextureFBO2` default levels include 0.25; game options filter the enabled levels, `getMinZoom()` returns the final enabled level, and `Core.getMinZoom()` applies `tileScale / 2`. The previously inspected local configuration used 0.5 with 2× textures; this is not a universal value.
+
+`Layout` uses `cameraZoom = 0.32 * distance / 100`, giving a minimum distance of `nativeZoom * 100 / 0.32` relative to tile scale at the camera target plane. In that local configuration it is approximately 156.25, displayed rounded up to 157. This does not mean a perspective image matches the native orthographic image pixel for pixel.
+
+Java refreshes the native lower bound during zoom capture and clamps current, target and remembered values. Wheel and restore paths share the clamp, so a legacy `minimumDistance=10` cannot bypass it. Lua displays the lower bound when applying settings in game, not from the main menu before native FBO levels exist. Users may choose a stricter minimum. The maximum retains the existing setting (600 in the inspected local configuration) rather than following the native farthest level. The default near plane remains 2.0 and is independent of zoom limits.
+
+---
+
 # 最近缩放跟随原版
 
 读取当前游戏 `Core.getMinZoom()`，沿用原版当前启用的最近缩放档位。

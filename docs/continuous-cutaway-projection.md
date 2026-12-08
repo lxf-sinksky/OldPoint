@@ -1,3 +1,60 @@
+# Wall Cutaway
+
+Wall cutaway consists of target-space selection, continuous projection, endpoint contours and GPU clipping. Capture supplies room, visibility, peeking and object-existence semantics; projection does not replace game semantics.
+
+```text
+room / outdoor targets → project walls or buildings → intersect target area
+                      → prioritize main walls and limit capacity
+                      → physical adjacency and endpoint contours → upload and clip
+```
+
+## Continuous Projection
+
+`CutawayProjection` builds view-frustum side planes from a complete unit wall and clips against target rectangles on the player's floor. Edge-only and point-only contact are not area hits. The player protection area is a continuous 0.6 × 0.6 tile region; other targets use complete tiles.
+
+Homogeneous camera coordinates distinguish an orthographic camera direction (`w=0`) from a finite perspective camera position (`w=1`); both use plane constraints and polygon clipping. Native orthographic reference input is `(3,3,H,0)`, where `H=2.4494896`, and positive-area coverage for north and west walls can be compared to the game's six-tile bytecode template. Viewpoint's finite perspective camera need not match that fixed orthographic view.
+
+Buildings use projected cuboids refined by actual room rectangles, retaining courtyards and concavities. At or below wall-top height, clipping directly to the finite target region avoids divergent vertices. Query buffers are thread-local rather than allocating polygon arrays per target.
+
+## Endpoint Contours
+
+`WallContour` evaluates each endpoint independently using the line of sight toward the actual camera:
+
+1. A collinear physical continuation not selected for cutting produces a transition.
+2. An unselected perpendicular branch produces a transition when both projected arms lie on the same side and the branch is behind.
+3. A camera-facing corner whose arms lie on opposite sides retains the screen-left lowered arm's transition, but only when a selected collinear physical continuation exists at its other end.
+4. Other endpoints remain low wall roots; absence of a continuation alone does not require a high endpoint.
+
+The third rule is a visual policy informed by native asymmetry, not a universal occlusion theorem. Independent endpoints allow arcs at both ends; `NativeWallContour` is only a reference for native single-column selection.
+
+At intersection V, let `a` be the lowered wall's outward unit horizontal tangent, `b` the branch tangent, `h` the horizontal unit vector toward the camera, and screen-right `r=(h_y,-h_x)`. Set `u_a=r·a`, `u_b=r·b`, `d_a=h·a`, and `d_b=h·b`. The same-side rear condition is:
+
+```text
+u_a * u_b > 0
+d_b * abs(u_a) < d_a * abs(u_b)
+```
+
+The front-left policy requires `u_a < 0 < u_b`, `d_a > 0`, and `d_b > 0`, then checks for the selected physical continuation at the other end. Perspective computes `h` per intersection; orthographic input shares one direction.
+
+Walls switch directly to their final selected contour and restore on deselection. Main-wall strength is 1; there is no 0.22-second transition history. The retained shape is a 10% low wall plus endpoint arcs, using the original materials and shader filtering. Doors, windows, and furniture fade independently.
+
+## Object Identity and Combined Surfaces
+
+Semantic wall-selection bits, the object's actual mask, and the final surface contour are distinct. `WallTopology` captures physical neighboring and uploaded main walls using native wall-object, opening and garage-door fallbacks, excludes WallSE, and treats missing squares as no wall.
+
+An unselected north or west face may inherit a combined mask only when both faces belong to the same non-null real wall object and a physical collinear continuation in the camera direction is being cut. A rightward junction retains the far transition; a leftward junction uses the ordinary contour.
+
+Companion faces are `maskOnly`: they do not enter main-wall selection, feed adjacency bits, or trigger opening selection. Their strength is the lower of the selected face and continuation strengths. They use only spare rule capacity and do not displace main walls.
+
+## Limits and Validation
+
+- The area threshold is `1e-9`; tile selection may still switch at grid boundaries.
+- Coverage is empty when the camera is at or below the current floor. Indoor targets are restricted to ±32 tiles around the player; there are at most 256 candidates and 128 uploaded wall rules.
+- The model covers planar walls and building volumes, not cut caps, thickness or outlines. Native room, fence, opening and mask special cases, terrain elevation, actual shadows and all shader packs require separate validation.
+- Behavioral tests cover selection, degenerate projections, contours, identity and capacity. Run `scripts/test.ps1 -Suite Reference` for native bytecode and independent projection/model comparisons; see [development commands](../scripts/README.md). Offline tests do not prove in-game visuals or frame time.
+
+---
+
 # 墙体遮挡
 
 墙体遮挡分为目标空间选择、连续投影选墙、端点轮廓和 GPU 裁剪四个阶段。房间、可见性、窥视和对象存在条件由捕获端提供；几何投影不替代游戏语义。
