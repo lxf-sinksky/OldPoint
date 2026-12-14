@@ -371,8 +371,8 @@ public final class Pointer {
         if (pad && !GamepadAim.cursor(player, p.width, p.height, ray.cursor, false)) {
             return false;
         }
-        double nx = 2.0 * (pad ? ray.cursor.x : Mouse.getXA()) / Math.max(1, p.width) - 1;
-        double ny = 1 - 2.0 * (pad ? ray.cursor.y : Mouse.getYA()) / Math.max(1, p.height);
+        double nx = 2.0 * ((pad ? ray.cursor.x : Mouse.getXA()) + ImprovedAim.offsetX()) / Math.max(1, p.width) - 1;
+        double ny = 1 - 2.0 * ((pad ? ray.cursor.y : Mouse.getYA()) + ImprovedAim.offsetY()) / Math.max(1, p.height);
         Vector4d near = p.inverse.transform(ray.near.set(nx, ny, -1, 1));
         Vector4d far = p.inverse.transform(ray.far.set(nx, ny, 0, 1));
         near.div(near.w);
@@ -381,11 +381,29 @@ public final class Pointer {
         if (Math.abs(denominator) < 1e-12) {
             return false;
         }
-        double t = (floor * 2.4494896 + p.terrainHeight - p.oy - near.y) / denominator;
+        // The rendered terrain is relative to the camera. Native collision uses flat floors.
+        double base = floor * 2.4494896 - p.oy - near.y;
+        double lift = p.terrainHeight;
+        var relief = viewpoint.far.Relief.current();
+        if (relief != null && relief.levels() > 0) {
+            // Sample at body height to avoid picking terrain behind a standing target.
+            for (int i = 0; i < 3; i++) {
+                double sample = (base + lift + 0.9) / denominator;
+                double x = -(near.x + sample * (far.x - near.x) + p.ox);
+                double y = -(near.z + sample * (far.z - near.z) + p.oz);
+                float height = relief.scene(x, y);
+                if (!Float.isFinite(height)) break;
+                double next = p.terrainHeight + height;
+                double delta = Math.abs(next - lift);
+                lift = next;
+                if (delta < 0.001) break;
+            }
+        }
+        double t = (base + lift) / denominator;
         if (!Double.isFinite(t) || t < 0) {
             return false;
         }
-        position.set((float) (-near.x - p.ox), (float) (near.y + p.oy), (float) (-near.z - p.oz));
+        position.set((float) (-near.x - p.ox), (float) (near.y + p.oy - lift), (float) (-near.z - p.oz));
         groundTarget.set(
                 (float) -(near.x + t * (far.x - near.x) + p.ox),
                 floor * 2.4494896f,

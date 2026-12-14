@@ -100,10 +100,12 @@ final class OutdoorCutaway {
             return old.result;
         }
         var camera = CutawayProjection.Camera.perspective(eye);
-        var targets = OutdoorTargets.capture(player, eye);
+        // Cursor and extended wall targets must never collapse distant roofs.
+        var body = List.of(CutawayGeometry.Target.body(player.getX(), player.getY()));
+        var targets = includeWalls ? OutdoorTargets.capture(player, eye) : body;
         var buildings = local(player, now);
         for (var building : buildings) {
-            if (obstructs(building, eye, targets)) {
+            if (obstructs(building, eye, body)) {
                 held.put(building, now);
             }
         }

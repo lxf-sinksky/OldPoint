@@ -211,7 +211,7 @@ final class RoomWallOcclusion {
         return selection;
     }
 
-    private static boolean hasWall(IsoGridSquare square, int kind) {
+    static boolean hasWall(IsoGridSquare square, int kind) {
         var p = square.getProperties();
         return p.has(kind == 1 ? "WallN" : "WallW")
                 || p.has(kind == 1 ? "WallNW" : "WallSE")

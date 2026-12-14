@@ -20,6 +20,11 @@ final class OpeningEdge {
         }
         var p = sprite.getProperties();
         String group = p.get("GroupName");
+        String custom = p.get("CustomName");
+        if ("Light Switch".equalsIgnoreCase(custom) || "Switch".equalsIgnoreCase(custom)
+                || "Window Frame".equalsIgnoreCase(custom)
+                || sprite.getType() == IsoObjectType.windowFN || sprite.getType() == IsoObjectType.windowFW
+                || sprite.name != null && sprite.name.startsWith("fixtures_windows_")) return true;
         return "Counter".equalsIgnoreCase(p.get("CustomName"))
                 || "Shelves".equalsIgnoreCase(p.get("CustomName")) && "Metal Wall".equalsIgnoreCase(group)
                 || "Rack".equalsIgnoreCase(p.get("CustomName")) && "Coat".equalsIgnoreCase(group)

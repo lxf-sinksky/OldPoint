@@ -40,8 +40,8 @@ final class FurnitureOcclusion {
             if (square == null
                     || square.getZ() != floor
                     || !nearCurrent(square.getX(), square.getY())
-                    || square.getRoom() == null
-                    || square.getBuilding() != building
+                    || ((square.getRoom() == null || square.getBuilding() != building)
+                            && object.getContainerCount() == 0)
                     || !NearbyFade.eligible(object, sprite)
                     || object instanceof IsoDoor
                     || object instanceof IsoWindow
@@ -61,11 +61,19 @@ final class FurnitureOcclusion {
                     || p.has(IsoFlagType.solidtrans);
         }
 
-        float fade(IsoGridSquare square, ObjectBounds bounds) {
+        float fade(IsoGridSquare square, IsoObject object, ObjectBounds bounds) {
             if (!valid(bounds)) {
                 return 0;
             }
             if (square.getRoom() == room) {
+                // Test the full camera-to-body segment even at distant zoom.
+                return blocksCharacter(bounds, true) ? 0.5f : 0f;
+            }
+            // A foreground cabinet can cover the player without crossing a room sample.
+            if (object.getContainerCount() > 0 && blocksCharacter(bounds, true)) {
+                return 0.5f;
+            }
+            if (square.getRoom() == null || square.getBuilding() != building) {
                 return 0;
             }
             int index = player instanceof IsoPlayer local ? local.getIndex() : 0;
@@ -102,11 +110,11 @@ final class FurnitureOcclusion {
                 return 0;
             }
             return square.getRoom() == room
-                    ? (blocksCharacter(bounds) ? 1f : 0f)
+                    ? (blocksCharacter(bounds, false) ? 1f : 0f)
                     : (blocksOccupiedRoom(bounds) ? 1f : 0f);
         }
 
-        private boolean blocksCharacter(ObjectBounds b) {
+        private boolean blocksCharacter(ObjectBounds b, boolean container) {
             float px = player.getX(), py = player.getY(), base = player.getZ() * STOREY;
             if (b.x() > px + 4 || b.x2() < px - 4 || b.y() > py + 4 || b.y2() < py - 4) {
                 return false;
@@ -121,7 +129,7 @@ final class FurnitureOcclusion {
                                 px + ix * 0.23f,
                                 py + iy * 0.23f,
                                 base + 0.45f + iz * 0.53f,
-                                b)) {
+                                b, container)) {
                             return true;
                         }
                     }
@@ -229,8 +237,9 @@ final class FurnitureOcclusion {
                 && b.z2() >= b.z();
     }
 
-    private static boolean segmentBox(float ax, float ay, float az, float bx, float by, float bz, ObjectBounds b) {
-        float lo = 0f, hi = 0.995f;
+    private static boolean segmentBox(float ax, float ay, float az, float bx, float by, float bz, ObjectBounds b, boolean container) {
+        // Test containers all the way to the player, even at maximum zoom.
+        float lo = 0f, hi = container ? 1f : 0.995f;
         float dx = bx - ax, dy = by - ay, dz = bz - az;
         if (Math.abs(dx) < 0.0001f) {
             if (ax < b.x() - 0.05f || ax > b.x2() + 0.05f) {

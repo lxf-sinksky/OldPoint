@@ -61,7 +61,12 @@ final class WallTopology {
             }
         }
         for (var f : selected) {
-            masks.add(capture(f.wall(), f.amount(), exists, lowered::contains, camera));
+            var w = f.wall();
+            var profile = capture(w, f.amount(), exists, lowered::contains, camera);
+            var square = cell == null ? null : cell.getGridSquare(w.x(), w.y(), w.floor());
+            boolean window = square != null && (square.getProperties().has(w.kind() == 1 ? IsoFlagType.WindowN : IsoFlagType.WindowW)
+                    || square.getWindow(w.kind() == 1 ? zombie.iso.objects.GridSquareEdge.NORTH : zombie.iso.objects.GridSquareEdge.WEST) != null);
+            masks.add(window ? new Fading(w, f.amount(), profile.startArc(), profile.endArc(), false, true) : profile);
         }
         HashSet<Wall> added = new HashSet<>();
         for (var f : selected) {

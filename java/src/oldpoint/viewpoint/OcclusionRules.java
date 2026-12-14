@@ -93,7 +93,7 @@ final class OcclusionRules {
             var w = f.wall();
             put(out, w.x(), w.y(), w.floor() * STOREY, w.kind());
             // Capture resolved camera-relative endpoints and combined-face masks.
-            put(out, f.amount(), f.startArc() ? 1 : 0, f.endArc() ? 1 : 0, 0);
+            put(out, f.amount(), f.startArc() ? 1 : 0, f.endArc() ? 1 : 0, (f.window() ? 1 : 0) + (f.direct() ? 2 : 0));
         }
         for (var r : s.roofs()) {
             put(out, r.x(), r.y(), r.up(), 3);

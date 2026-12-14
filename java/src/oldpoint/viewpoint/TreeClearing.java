@@ -46,6 +46,10 @@ public final class TreeClearing {
     private static Method drawNative;
     private static GlProgram nativeMask;
 
+    private static Selection previous = EMPTY;
+    private static long lastFrame;
+    private static IsoGameCharacter owner;
+
     private TreeClearing() {}
 
     public static void configure(boolean value, double distance) {
@@ -59,10 +63,13 @@ public final class TreeClearing {
     }
 
     public static void clear() {
+        previous = EMPTY;
+        owner = null;
         snapshots.clear();
     }
 
     public static void reset(SceneData scene) {
+        previous = EMPTY;
         snapshots.remove(scene);
     }
 
@@ -172,36 +179,64 @@ public final class TreeClearing {
         }
         int minX = (int) Math.floor(minXf), minY = (int) Math.floor(minYf);
         int width = (int) Math.ceil(maxXf) - minX + 1, height = (int) Math.ceil(maxYf) - minY + 1;
-        float[] cells = new float[width * height];
+        long now = System.nanoTime();
+        Selection old = owner == player && previous.floor == level ? previous : EMPTY;
+        float dt = Math.min(.05f, Math.max(0f, (now - lastFrame) * 1e-9f));
+        lastFrame = now;
+        owner = player;
+        // Retain only occupied cells outside the new footprint until they fade back in.
+        int right = minX + width, bottom = minY + height;
+        for (int i = 0; i < old.cells.length; i += 2) {
+            if (old.cells[i] <= dt / .45f) continue;
+            int x = old.x + i / 2 % old.width, y = old.y + i / 2 / old.width;
+            if (x < minX - 32 || x >= right + 32 || y < minY - 32 || y >= bottom + 32) continue;
+            minX = Math.min(minX,x);
+            minY = Math.min(minY,y);
+            right = Math.max(right,x+1);
+            bottom = Math.max(bottom,y+1);
+        }
+        width = right - minX;
+        height = bottom - minY;
+        float[] cells = new float[2 * width * height];
         HashMap<Chunk, Long> masks = new HashMap<>();
         var cell = IsoWorld.instance.getCell();
         for (int y = minY; y < minY + height; y++) {
             for (int x = minX; x < minX + width; x++) {
-                if (!areas.contains(x + 0.5f, y + 0.5f)) {
-                    continue;
-                }
+                boolean selected = areas.contains(x + 0.5f, y + 0.5f);
+                int ox = x - old.x, oy = y - old.y;
+                float was = ox >= 0 && ox < old.width && oy >= 0 && oy < old.height
+                        ? old.cells[2 * (oy * old.width + ox)] : 0;
+                float progress = selected ? Math.min(1f, was + dt / .35f) : was - dt / .45f;
+                if (progress <= 0) continue;
                 var square = cell.getGridSquare(x, y, level);
                 if (square == null) {
                     continue;
                 }
-                boolean tree = false;
+                IsoTree tree = null;
                 Object objects = SquareObjects.of(square);
                 for (int i = 0, count = SquareObjects.size(objects); i < count; i++) {
-                    if (SquareObjects.get(objects, i) instanceof IsoTree) {
-                        tree = true;
+                    if (SquareObjects.get(objects, i) instanceof IsoTree t) {
+                        tree = t;
                         break;
                     }
                 }
-                if (!tree) {
+                if (tree == null) {
                     continue;
                 }
-                cells[(y - minY) * width + x - minX] = 1;
+                int at = 2 * ((y - minY) * width + x - minX);
+                cells[at] = progress;
+                if (progress < 1f) {
+                    var bind = tree.getSprite() == null ? null : viewpoint.packs.ModelPacks.bind(tree.getSprite());
+                    if (bind != null) cells[at+1] = bind.model.index + 1;
+                    continue;
+                }
                 Chunk chunk = new Chunk(Math.floorDiv(x, 8), Math.floorDiv(y, 8), level);
                 long bit = 1L << (Math.floorMod(y, 8) * 8 + Math.floorMod(x, 8));
                 masks.merge(chunk, bit, (a, b) -> a | b);
             }
         }
-        snapshots.put(frame.scene, new Selection(minX, minY, width, height, level, cells, Map.copyOf(masks)));
+        previous = new Selection(minX, minY, width, height, level, cells, Map.copyOf(masks));
+        snapshots.put(frame.scene, previous);
     }
 
     /**

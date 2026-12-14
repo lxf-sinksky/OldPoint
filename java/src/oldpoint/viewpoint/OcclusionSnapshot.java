@@ -35,7 +35,13 @@ record OcclusionSnapshot(
         NearbyFade.Area nearbyArea) {
     record Wall(int x, int y, int floor, int kind) {}
 
-    record Fading(Wall wall, float amount, boolean startArc, boolean endArc, boolean maskOnly) {
+    record Fading(Wall wall, float amount, boolean startArc, boolean endArc, boolean maskOnly, boolean window, boolean direct) {
+        Fading(Wall wall, float amount, boolean startArc, boolean endArc, boolean maskOnly, boolean window) {
+            this(wall, amount, startArc, endArc, maskOnly, window, false);
+        }
+        Fading(Wall wall, float amount, boolean startArc, boolean endArc, boolean maskOnly) {
+            this(wall, amount, startArc, endArc, maskOnly, false);
+        }
         Fading(Wall wall, float amount, boolean startArc, boolean endArc) {
             this(wall, amount, startArc, endArc, false);
         }

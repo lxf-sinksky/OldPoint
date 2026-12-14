@@ -219,6 +219,32 @@ public final class PickTargets {
         return best;
     }
 
+    static Vector3f impact(zombie.iso.IsoGridSquare square, Vector3f origin, Vector3f end) {
+        Vector3f dir=new Vector3f(end).sub(origin);
+        float length=dir.length();
+        if (!(length>.001f)) return null;
+        dir.div(length);
+        float best=Float.POSITIVE_INFINITY;
+        Object objects=SquareObjects.of(square);
+        for(int i=0,n=SquareObjects.size(objects);i<n;i++) {
+            IsoObject obj=SquareObjects.get(objects,i);
+            if(obj==null || obj.getSquare()!=square || obj.getSprite()==null) continue;
+            if(obj instanceof IsoDoor door) {
+                best=Math.min(best,doorDistance(door,origin,dir));
+                continue;
+            }
+            var sprite=obj.getSprite();
+            var pack=ModelPacks.bind(sprite);
+            if(pack!=null && pack.model.state()==PackModel.RESIDENT) continue;
+            var tex=sprite.getTextureForCurrentFrame(obj.getDir(),obj);
+            if(tex!=null && tex.isReady())
+                best=Math.min(best,surfaceDistance(TileMeshes.get(sprite,tex,null),tex,obj,origin,dir));
+        }
+        if(!(best>0 && best<=length+.015f)) return null;
+        Vector3f pos=dir.mul(best).add(origin);
+        return pos.set(pos.x,pos.z,pos.y/2.4494896f);
+    }
+
     private static float doorDistance(IsoDoor door, Vector3f origin, Vector3f direction) {
         var square = door.getSquare();
         IsoDirections edge = door.getSpriteEdge(false);

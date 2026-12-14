@@ -33,6 +33,110 @@ final class NativeRooms {
     private static Selection cached;
     private static final HashMap<RoomDef, Fade> fades = new HashMap<>();
     private static boolean reported;
+    static volatile boolean hideUnentered;
+    private static final java.util.WeakHashMap<IsoPlayer, java.util.Set<RoomDef>> visits = new java.util.WeakHashMap<>();
+    private static long lastLog;
+
+    private static long nextSight;
+    private static java.lang.ref.WeakReference<IsoPlayer> sightPlayer = new java.lang.ref.WeakReference<>(null);
+    private static RoomDef sightRoom;
+    private static int sightFloor;
+
+    private static void reveal(IsoPlayer player, zombie.iso.BuildingDef def, int z, java.util.Set<RoomDef> entered) {
+        var cell = zombie.iso.IsoWorld.instance.getCell();
+        int index = player.getIndex();
+        var queue = new java.util.ArrayDeque<RoomDef>();
+        var rooms = new HashSet<>(def.getRooms());
+        for (var room : rooms) {
+            if (room.level != z) continue;
+            if (!entered.contains(room)) {
+                // A visible interior tile counts, including sight through a window.
+                search: for (var r : room.getRects()) {
+                    for (int x = r.x; x < r.x + r.w; x++) {
+                        for (int y = r.y; y < r.y + r.h; y++) {
+                            var tile = cell.getGridSquare(x, y, z);
+                            if (tile != null && tile.getRoom() != null && tile.getRoom().getRoomDef() == room
+                                    && tile.isCanSee(index)) {
+                                entered.add(room);
+                                break search;
+                            }
+                        }
+                    }
+                }
+            }
+            if (entered.contains(room)) queue.add(room);
+        }
+        // Walk shared edges only. Never cross an exterior tile or another building.
+        while (!queue.isEmpty()) {
+            var room = queue.remove();
+            for (var r : room.getRects()) {
+                for (int side = 0; side < 4; side++) {
+                    int dx = side == 0 ? -1 : side == 1 ? 1 : 0;
+                    int dy = side == 2 ? -1 : side == 3 ? 1 : 0;
+                    for (int i = 0; i < (dx == 0 ? r.w : r.h); i++) {
+                        int x = r.x + (dx == 0 ? i : dx > 0 ? r.w - 1 : 0);
+                        int y = r.y + (dy == 0 ? i : dy > 0 ? r.h - 1 : 0);
+                        var b = cell.getGridSquare(x + dx, y + dy, z);
+                        if (b == null || b.getRoom() == null) continue;
+                        var next = b.getRoom().getRoomDef();
+                        if (next == null || !rooms.contains(next) || entered.contains(next) || next.level != z) continue;
+                        var a = cell.getGridSquare(x, y, z);
+                        if (a == null || a.getRoom() == null || a.getRoom().getRoomDef() != room
+                                || a.isWallTo(b) || a.isWindowTo(b) || a.isDoorTo(b) || a.isBlockedTo(b)) continue;
+                        entered.add(next);
+                        queue.add(next);
+                    }
+                }
+            }
+        }
+    }
+
+    static List<Shade> unvisited(IsoPlayer player, List<zombie.iso.BuildingDef> nearby, int z) {
+        var entered = visits.computeIfAbsent(player, k -> java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+        var sq = player.getCurrentSquare();
+        var own = sq == null ? null : sq.getRoom();
+        if (own != null && own.getRoomDef() != null) entered.add(own.getRoomDef());
+        if (!hideUnentered) return List.of();
+        var buildings = new java.util.LinkedHashSet<>(nearby);
+        if (sq != null && sq.getBuilding() != null) buildings.add(sq.getBuilding().getDef());
+        long tick = System.nanoTime();
+        var current = own == null ? null : own.getRoomDef();
+        if (tick >= nextSight || sightPlayer.get() != player || sightRoom != current || sightFloor != z) {
+            sightPlayer = new java.lang.ref.WeakReference<>(player);
+            sightRoom = current;
+            sightFloor = z;
+            nextSight = tick + 250_000_000L;
+            var visible = LightingJNI.getVisibleRooms(player.getIndex());
+            var keys = new HashSet<Key>();
+            if (visible != null) for (var v : visible) keys.add(new Key(v.cellX, v.cellY, v.metaId));
+            for (var def : buildings) {
+                if (def == null) continue;
+                for (var room : def.getRooms()) {
+                    if (room.level == z && keys.contains(new Key(def.getCellX(), def.getCellY(), room.metaId))) entered.add(room);
+                }
+                reveal(player, def, z, entered);
+            }
+        }
+        var result = new ArrayList<Shade>();
+        int count = 0;
+        for (var def : buildings) {
+            if (def == null) continue;
+            for (var room : def.getRooms()) {
+                if (room.level != z || entered.contains(room)) continue;
+                count++;
+                for (var r : room.getRects()) {
+                    result.add(new Shade(new Layout.Rect(r.x, r.y, r.w, r.h), 0f));
+                }
+            }
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastLog > 5000) {
+            lastLog = now;
+            System.out.println("[OldPoint] room blackout floor=" + z + " visited=" + entered.size()
+                    + " hidden=" + count + " rectangles=" + result.size());
+        }
+        return List.copyOf(result);
+    }
 
     private NativeRooms() {}
 

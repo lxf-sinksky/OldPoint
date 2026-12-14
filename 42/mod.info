@@ -1,7 +1,7 @@
 name=OldPoint
 id=OldPoint
 author=sinksky、卧龙锅巴、Pantstain
-modversion=0.6.164
+modversion=0.6.165
 versionMin=42.22
 require=Viewpoint,PZVoxelStudioViewpoint
 javaJarFile=media/java/client/OldPoint.jar

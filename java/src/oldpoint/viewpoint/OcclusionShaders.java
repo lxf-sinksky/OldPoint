@@ -13,7 +13,7 @@ final class OcclusionShaders {
         uniform int uOPAtlasIdentity;
         in vec3 vOPStructure;
         in vec3 vOPLift;
-        flat in int vOPCanopy;
+        flat in float vOPTreeFade;
         flat in vec3 vOPPlantBase;
         uniform int uOPInterior;
         uniform int uOPRoundedWalls;
@@ -100,6 +100,7 @@ final class OcclusionShaders {
 
         void oldPointInterior() {
           if (uOPInterior == 0) return;
+          if (vOPTreeFade>0.0 && fadeNoise()>=1.0-vOPTreeFade) discard;
           // Native underground rendering caps the displayed levels globally,
           // including streets and vegetation outside the occupied room.
           if (uOPFloor<=0.0 && (vOPSourceBase>=uOPFloor-0.015
@@ -147,11 +148,28 @@ final class OcclusionShaders {
           // Water/decal surfaces on hidden upper floors must be removed before
           // the current-floor terrain protection is applied.
           if ((vFlags & (FLAG_WATER | FLAG_GRASS))!=0) return;
-          // These paths previously returned after the boundary scan anyway.
+          // Some packs bake the glazing, trim and curtains into separate unbound meshes.
+          // Keep the structural wall plane cut, including its base and rounded ends.
+          float winHeight = world.y - (uOPFloor - 2.4494896);
+          if (winHeight > 0.58 && winHeight < 2.36 && (vFlags & FLAG_BILLBOARD)==0) {
+            for (int n=0;n<candidates.y;n++) {
+              int wi=opSpatialRule(candidates.x+n);
+              if (mod(texelFetch(uOPData,uOPWallOffset+wi*2+1).w,2.0)<0.5) continue;
+              vec4 win=opWall(wi);
+              vec2 local=tile-win.xy;
+              if (win.w>1.5) local=local.yx;
+              if (abs(local.y)>0.18 || local.x<0.01 || local.x>0.99) continue;
+              if (abs(local.y)<0.06 && abs(vNormal.y)<0.5 && vOPObjectKind==0
+                  && (local.x<0.14 || local.x>0.86
+                      || winHeight<0.78 || winHeight>2.08)) continue;
+              if (fadeNoise()>=0.5) discard;
+              return;
+            }
+          }
           if (abs(vNormal.y)>0.5) return;
           if (vOPObjectKind!=0 || candidates.y==0) return;
           int ownFace=oldPointOwnFace(tile);
-          if (ownFace<0) return;
+
           // FLAG_GLASS also labels window-hole walls and transparent wall art.
           // Only a source matched by vOPOpening may bypass wall removal above.
           if ((vFlags & (FLAG_BILLBOARD | FLAG_FACING))!=0) return;
@@ -167,6 +185,7 @@ final class OcclusionShaders {
             float along=north?tile.x-w.x:tile.y-w.y;
             if (plane<0.06 && along>=-0.01 && along<=1.01
                 && world.y>=w.z) {
+              if (ownFace<0 && texelFetch(uOPData,uOPWallOffset+i*2+1).w<1.5) continue;
               float amount=opFade(i);
               if (uOPRoundedWalls!=0 && abs(w.z-(uOPFloor-2.4494896))<0.05) {
                 // Switch straight to the selected profile; never sweep the
@@ -243,7 +262,7 @@ final class OcclusionShaders {
             }
             return source.replace(
                             "out vec3 vPos;",
-                            "out vec3 vPos;\nout vec3 vOPStructure;\nout vec3 vOPLift;\nflat out int vOPCanopy;\nflat out vec3 vOPPlantBase;\nflat out vec3 vOPObjectRoot;\nflat out int vOPObjectKind;\nflat out int vOPModelIndex;\nflat out float vOPSourceBase;\nflat out int vOPGeneratedRoof;"
+                            "out vec3 vPos;\nout vec3 vOPStructure;\nout vec3 vOPLift;\nflat out float vOPTreeFade;\nflat out vec3 vOPPlantBase;\nflat out vec3 vOPObjectRoot;\nflat out int vOPObjectKind;\nflat out int vOPModelIndex;\nflat out float vOPSourceBase;\nflat out int vOPGeneratedRoof;"
                                     + OpeningLookup.SHADER)
                     .replace("vPos = pulled(v, uEye);", plantVaryings() + "\n  vPos = pulled(v, uEye);")
                     .replace(
@@ -256,13 +275,13 @@ final class OcclusionShaders {
             }
             return source.replace(
                             "out vec3 vPos;",
-                            "out vec3 vPos;\nout vec3 vOPStructure;\nout vec3 vOPLift;\nflat out int vOPCanopy;\nflat out vec3 vOPPlantBase;\nflat out vec3 vOPObjectRoot;\nflat out int vOPObjectKind;\nflat out int vOPModelIndex;\nflat out float vOPSourceBase;\nflat out int vOPGeneratedRoof;"
+                            "out vec3 vPos;\nout vec3 vOPStructure;\nout vec3 vOPLift;\nflat out float vOPTreeFade;\nflat out vec3 vOPPlantBase;\nflat out vec3 vOPObjectRoot;\nflat out int vOPObjectKind;\nflat out int vOPModelIndex;\nflat out float vOPSourceBase;\nflat out int vOPGeneratedRoof;"
                                     + OpeningLookup.SHADER)
                     // 0.1.6 batches shell origins in records: the built-in and
                     // Iris shaders now use origin/shellOrigin instead of aOrigin.
                     .replaceAll(
                             "vPos = aPos \\+ (aOrigin|origin|shellOrigin)\\.xyz;",
-                            "vOPGeneratedRoof = int((aFlags & 1073741824)!=0 && (aFlags & (FLAG_ROOTED | FLAG_STANDING))==0);\n  vOPSourceBase = -100000.0;\n  vOPCanopy = 0;\n  vOPPlantBase = vec3(0.0);\n  vOPObjectRoot = vec3(0.0);\n  vOPObjectKind = 0;\n  vOPModelIndex = -1;\n  vOPStructure = aPos + $1.xyz;\n  vOPLift = vec3(0.0);\n  vPos = vOPStructure;")
+                            "vOPGeneratedRoof = int((aFlags & 1073741824)!=0 && (aFlags & (FLAG_ROOTED | FLAG_STANDING))==0);\n  vOPSourceBase = -100000.0;\n  vOPTreeFade = 0.0;\n  vOPPlantBase = vec3(0.0);\n  vOPObjectRoot = vec3(0.0);\n  vOPObjectKind = 0;\n  vOPModelIndex = -1;\n  vOPStructure = aPos + $1.xyz;\n  vOPLift = vec3(0.0);\n  vPos = vOPStructure;")
                     .replace(
                             "vNormal =",
                             "vOPOpening = vOPGeneratedRoof!=0 ? -1 : oldPointOpeningIndex(vOPStructure,vOPObjectRoot,0,-1,aRect,aFlags);\n  vOPLift = vPos - vOPStructure;\n  vNormal =");
@@ -314,7 +333,11 @@ final class OcclusionShaders {
             vOPObjectKind = v.opObjectKind;
             vOPModelIndex = v.opModelIndex;
             vOPOpening = vOPGeneratedRoof!=0 ? -1 : oldPointOpeningIndex(vOPStructure,vOPObjectRoot,vOPObjectKind,vOPModelIndex,v.rect,v.flags);
-            vOPCanopy = int(uPlants != 0 && (v.flags & FLAG_GRASS) == 0);
+            vOPTreeFade = 0.0;
+            if (uPlants != 0 && (v.flags & FLAG_GRASS) == 0)
+              vOPTreeFade = oldPointTreeFade(v.opObjectRoot,-1);
+            else if (uModels != 0 && v.opModelIndex >= 0)
+              vOPTreeFade = oldPointTreeFade(v.opObjectRoot,v.opModelIndex);
             vOPPlantBase = v.mesh.xyz;
             if (uPlants != 0) {
               int opSlot = (gl_VertexID / PLANT_VERTICES) * PLANT_TEXELS;

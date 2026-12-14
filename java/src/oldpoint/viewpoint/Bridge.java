@@ -13,10 +13,18 @@ import zombie.iso.Vector2;
 @Exposer.LuaClass(name = "OldPointBridge")
 public final class Bridge {
     static {
-        System.out.println("[OldPoint] loaded build 0.6.164: Viewpoint 0.1.7, game 42.22");
+        System.out.println("[OldPoint] loaded build 0.6.165: Viewpoint 0.1.7, game 42.22");
     }
 
     private Bridge() {}
+
+    public static void configureShotLog(boolean enabled) {
+        ShotLog.configure(enabled);
+    }
+
+    public static String pollShotLog() {
+        return ShotLog.poll();
+    }
 
     public static void configureTiltShift(boolean enabled, int center, int band, int upper, int lower,
                                           int curve, boolean follow) {
@@ -135,6 +143,10 @@ public final class Bridge {
 
     public static void setTreeClearing(boolean enabled, double radius) {
         TreeClearing.configure(enabled, radius);
+    }
+
+    public static void setHideUnenteredRooms(boolean enabled) {
+        NativeRooms.hideUnentered = enabled;
     }
 
     public static void setStairView(boolean enabled) {
@@ -319,6 +331,7 @@ public final class Bridge {
     }
 
     public static void improvedAimHit(Object target, Object attacker, Object bodyPart, Object weapon) {
+
         ImprovedAim.hit(target, attacker, bodyPart, weapon);
     }
 

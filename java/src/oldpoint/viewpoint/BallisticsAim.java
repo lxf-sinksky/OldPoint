@@ -25,6 +25,8 @@ public final class BallisticsAim {
     private static final class Scratch {
         final Vector3f position = new Vector3f(), direction = new Vector3f(), ground = new Vector3f();
         final Quaternionf rotation = new Quaternionf();
+        float[] depths = new float[16];
+        final float[] point = new float[4], entry = new float[5];
         final Vector3 assisted = new Vector3();
     }
 
@@ -104,9 +106,10 @@ public final class BallisticsAim {
         if (!Pointer.ballisticsRay(player.getZ(), work.position, work.direction, work.ground)) {
             return;
         }
-        float[] depth = new float[count];
-        java.util.Arrays.fill(depth, Float.POSITIVE_INFINITY);
-        float[] point = new float[4];
+        if (work.depths.length < count) work.depths = new float[count];
+        float[] depth = work.depths;
+        java.util.Arrays.fill(depth, 0, count, Float.POSITIVE_INFINITY);
+        float[] point = work.point;
         for (var object : cell.getObjectList()) {
             if (!(object instanceof IsoGameCharacter character)) {
                 continue;
@@ -123,7 +126,7 @@ public final class BallisticsAim {
                 depth[i] = point[3];
             }
         }
-        float[] entry = new float[5];
+        float[] entry = work.entry;
         for (int i = 1; i < count; i++) {
             float key = depth[i];
             System.arraycopy(hits, i * 5, entry, 0, 5);
@@ -212,11 +215,13 @@ public final class BallisticsAim {
         int id = player.getID();
         Bullet.updateBallisticsAimReticlePosition(id, position.x, position.y, position.z);
         Bullet.updateBallisticsAimReticleQuaternion(id, rotation.x, rotation.y, rotation.z, rotation.w);
+        ImprovedAim.raySubmitted(player);
         // The reticle ray starts at the camera. Character-facing fallback still
         // uses the projected ground point when native picking finds no body.
         if (GamepadAim.assistedPoint(player, work.assisted)) {
             controller.getIsoAimingPosition().set(work.assisted);
         } else {
+            if (ImprovedAim.showing()) ImpactView.surface(player, position, direction, work.ground);
             controller.getIsoAimingPosition().set(work.ground.x, work.ground.z, work.ground.y / HEIGHT_SCALE);
         }
         changed.put(controller, id);

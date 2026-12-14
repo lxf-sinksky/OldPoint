@@ -10,10 +10,10 @@ import zombie.iso.IsoWorld;
 import me.zed_0xff.zombie_buddy.Patch;
 import zombie.iso.sprite.IsoReticle;
 import zombie.characters.BodyDamage.BodyPartType;
-import zombie.core.Core;
+import zombie.characters.IsoGameCharacter;
 import zombie.inventory.types.HandWeapon;
 
-/** Visual reticle only. Native hit chance, attack vectors and damage are retained. */
+/** Improved reticle and per-shot screen-space spread. */
 public final class ImprovedAim {
     private static volatile boolean enabled, red;
     private static volatile long hitUntil;
@@ -39,7 +39,7 @@ public final class ImprovedAim {
     private static final java.util.Map<IsoZombie, Hit> hits = new java.util.WeakHashMap<>();
     private static final java.util.Map<IsoZombie, Long> pendingDeaths = new java.util.WeakHashMap<>();
     private static final long KILL_DURATION = 250_000_000L;
-    private static volatile float chance = 100, penalty;
+    private static volatile float chance = 100;
     private static float spread;
     private static long spreadAt;
     private static long pickedAt;
@@ -133,6 +133,7 @@ public final class ImprovedAim {
             return;
         }
         pickedAt = now;
+        measure(local, (HandWeapon)local.getPrimaryHandItem(), null);
         pickedX = x;
         pickedY = y;
         red = false;
@@ -154,6 +155,7 @@ public final class ImprovedAim {
         int id = targetId;
         for (var zombie : cell.getZombieList()) {
             if (zombie.getID() == id) {
+                measure(player, (HandWeapon)player.getPrimaryHandItem(), zombie);
                 red = !zombie.isDead() && (!VisionSystem.active() || VisionSystem.visible(zombie, player));
                 break;
             }
@@ -244,22 +246,75 @@ public final class ImprovedAim {
         killUntil = now + KILL_DURATION;
     }
 
-    public static void nativeSpread(Object reticle, int value, boolean aimPenalty) {
-        if (reticle != IsoReticle.getInstance(0)) {
-            return;
-        }
-        float clamped = Math.max(0, Math.min(100, value));
-        if (aimPenalty) {
-            penalty = clamped;
-        } else {
-            chance = clamped;
+    private static void measure(IsoPlayer p, HandWeapon weapon, IsoZombie target) {
+        var pt = ImpactView.point(p);
+        if (pt == null) return;
+        float distance = (float)Math.hypot(pt.x-p.getX(), pt.z-p.getY());
+        if (!Float.isFinite(distance)) return;
+        var data = zombie.CombatManager.getInstance().calculateHitChanceData(
+                p, weapon, target, Math.max(.1f, distance));
+        if (Float.isFinite(data.hitChance())) chance = data.hitChance();
+    }
+
+    static boolean firing(IsoPlayer p) { return p != null && firing == p; }
+    private static IsoPlayer firing;
+    private static float shotX, shotY;
+    private static boolean nextLeft = true;
+    private static boolean sampled;
+
+    private static float radius() {
+        var player = IsoPlayer.getInstance();
+        float adjusted = chance + (player != null && player.isSneaking() ? 5f : 0f);
+        return 24f * (100f - Math.max(50f, Math.min(100f, adjusted))) / 50f;
+    }
+
+    static void beginShot(IsoGameCharacter actor, HandWeapon weapon) {
+        endShot();
+        if (!enabled || !CameraController.topDownActive() || !(actor instanceof IsoPlayer player)
+                || player != IsoPlayer.getInstance() || !firearm(weapon) || player.isDoShove()
+                || player.isPerformingShoveAnimation() || player.isRangedWeaponEmpty()) return;
+        if (!red) measure(player, weapon, null);
+        firing = player;
+        var random = java.util.concurrent.ThreadLocalRandom.current();
+        double angle = (random.nextDouble() - 0.5) * Math.PI;
+        float distance = radius() * random.nextFloat();
+        shotX = (nextLeft ? -1 : 1) * distance * (float) Math.cos(angle);
+        shotY = distance * (float) Math.sin(angle);
+        nextLeft = !nextLeft;
+        ImpactView.capture(player);
+        ImpactView.submit(player.getBallisticsController());
+    }
+
+    static void endShot() {
+        ImpactView.reset();
+        firing = null;
+        sampled = false;
+        shotX = shotY = 0;
+    }
+
+    static float offsetX() { return shotX; }
+    static float offsetY() { return shotY; }
+
+    static void raySubmitted(IsoPlayer player) {
+        if (firing == player) sampled = true;
+    }
+
+    public static boolean spatialShot(Object actor) {
+        return sampled && firing != null && actor == firing;
+    }
+
+    @Patch(className = "zombie.CombatManager", methodName = "getHitData")
+    public static final class SpatialChance {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) zombie.characters.IsoLivingCharacter actor,
+                @Patch.Argument(value = 3, readOnly = false) float chance) {
+            if (ImprovedAim.spatialShot(actor)) chance = 100f;
         }
     }
 
     private static float spreadOffset() {
-        // Same native mode inputs, capped at twenty-four extra screen pixels.
-        float amount = Core.getInstance().getOptionReticleMode() == 1 ? penalty / 20f : 1 - chance / 100f;
-        float target = 24 * Math.max(0, Math.min(1, amount));
+        float target = radius();
+        if (spreadAt == 0) spread = target;
         long now = System.nanoTime();
         float dt = spreadAt == 0 ? 0 : (float) Math.min(0.1, (now - spreadAt) / 1e9);
         spreadAt = now;
@@ -335,28 +390,12 @@ public final class ImprovedAim {
         SpriteRenderer.instance.renderPoly(x, y, x2, y, x2, y2, x, y2, r, g, b, 1);
     }
 
-    private static void disc(float x, float y, float radius, float r, float g, float b) {
+    static void disc(float x, float y, float radius, float r, float g, float b) {
         for (int i = 0; i < 16; i++) {
             double a = i * Math.PI / 8, beta = (i + 1) * Math.PI / 8;
             float x1 = x + (float) Math.cos(a) * radius, y1 = y + (float) Math.sin(a) * radius;
             float x2 = x + (float) Math.cos(beta) * radius, y2 = y + (float) Math.sin(beta) * radius;
             SpriteRenderer.instance.renderPoly(x, y, x1, y1, x2, y2, x2, y2, r, g, b, 1);
-        }
-    }
-
-    @Patch(className = "zombie.iso.sprite.IsoReticle", methodName = "setChance", strictMatch = true)
-    public static final class ChancePatch {
-        @Patch.OnExit
-        public static void exit(@Patch.This Object reticle, @Patch.Argument(0) int value) {
-            ImprovedAim.nativeSpread(reticle, value, false);
-        }
-    }
-
-    @Patch(className = "zombie.iso.sprite.IsoReticle", methodName = "setAimPenalty", strictMatch = true)
-    public static final class PenaltyPatch {
-        @Patch.OnExit
-        public static void exit(@Patch.This Object reticle, @Patch.Argument(0) int value) {
-            ImprovedAim.nativeSpread(reticle, value, true);
         }
     }
 

@@ -88,7 +88,30 @@ public final class OpeningFade {
         pendingContext = null;
     }
 
+    private static java.util.Set<Long> cutTiles = java.util.Set.of();
+
     private OpeningFade() {}
+
+    private static boolean artwork(zombie.iso.sprite.IsoSprite sprite) {
+        var props = sprite.getProperties();
+        String label = (props.get("CustomName") + " " + props.get("GroupName") + " " + sprite.name)
+                .toLowerCase(java.util.Locale.ROOT);
+        return label.contains("painting") || label.contains("poster") || label.contains("picture")
+                || label.contains("wall art") || label.contains("wallart");
+    }
+
+    // Wall attachments may be owned by either tile. Match the thin axis to the
+    // physical wall, never the room's brightness or a neighbouring parallel wall.
+    private static boolean onCutWall(ObjectBounds b, int floor, java.util.Set<OcclusionSnapshot.Wall> walls) {
+        float x = (b.x() + b.x2()) * 0.5f, y = (b.y() + b.y2()) * 0.5f;
+        boolean north = b.y2() - b.y() < b.x2() - b.x();
+        float plane = north ? y : x;
+        int line = Math.round(plane);
+        if (Math.abs(plane - line) > 0.19f) return false;
+        int along = (int) Math.floor(north ? x : y);
+        return walls.contains(new OcclusionSnapshot.Wall(north ? along : line, north ? line : along,
+                floor, north ? 1 : 2));
+    }
 
     private static boolean border(List<Layout.Rect> regions, int x, int y) {
         for (var r : regions) {
@@ -174,6 +197,21 @@ public final class OpeningFade {
                 minY = Math.min(minY, (int) Math.floor(nearbyArea.y() - NearbyFade.RADIUS));
                 maxY = Math.max(maxY, (int) Math.ceil(nearbyArea.y() + NearbyFade.RADIUS));
             }
+            // Include both owners of cut walls outside the visible room rectangles.
+            var attachmentTiles = new java.util.HashSet<Long>();
+            for (var w : hiddenWalls) {
+                if (w.floor() != floor || Math.abs(w.x()-cx)>47 || Math.abs(w.y()-cy)>47) continue;
+                for (int side = 0; side <= 1; side++) {
+                    int tx = w.x() - (w.kind() == 2 ? side : 0);
+                    int ty = w.y() - (w.kind() == 1 ? side : 0);
+                    attachmentTiles.add(((long) tx << 32) | (ty & 0xffffffffL));
+                    minX = Math.min(minX, tx);
+                    maxX = Math.max(maxX, tx);
+                    minY = Math.min(minY, ty);
+                    maxY = Math.max(maxY, ty);
+                }
+            }
+            cutTiles = attachmentTiles;
             scan = new CaptureScan(minX, maxX, minY, maxY, floor, floor);
             pending = new ArrayList<>();
             pendingFurniture = new HashMap<>();
@@ -196,7 +234,7 @@ public final class OpeningFade {
         scan.begin();
         while (scan.next()) {
             int x = scan.x, y = scan.y;
-            if (!border(occupied, x, y)
+            if (!border(occupied, x, y) && !cutTiles.contains(((long) x << 32) | (y & 0xffffffffL))
                     && !(furniture != null && furniture.nearCurrent(x, y))
                     && !(outdoor != null && nearbyArea.contains(x + 0.5f, y + 0.5f))) {
                 continue;
@@ -217,8 +255,11 @@ public final class OpeningFade {
                 }
                 var mainEdge = OpeningEdge.of(object, x, y);
                 var mainDecoration = mainEdge == null ? OpeningEdge.decoration(main, x, y) : null;
+                boolean wallPainting = artwork(main);
                 boolean nearby = outdoor != null && nearbyArea.contains(x + 0.5f, y + 0.5f);
                 boolean doorObject = object instanceof IsoDoor || object instanceof IsoThumpable t && t.isDoor();
+                boolean halfOpening = object instanceof IsoWindow || object instanceof IsoCurtain
+                        || object instanceof zombie.iso.objects.IsoLightSwitch || OpeningEdge.translucentFurniture(main);
                 boolean furnitureCandidate = furniture != null && furniture.candidate(square, object, main);
                 boolean doorCandidate =
                         furniture != null
@@ -226,8 +267,10 @@ public final class OpeningFade {
                                 && furniture.doorCandidate(square, mainEdge)
                                 && !furniture.nearWall(mainEdge);
                 boolean wholeObject =
-                        (furnitureCandidate || doorCandidate || nearby || mainEdge != null || mainDecoration != null)
+                        (wallPainting || furnitureCandidate || doorCandidate || nearby || mainEdge != null || mainDecoration != null)
                                 && (NearbyFade.eligible(object, main)
+                                        || halfOpening
+                                        || wallPainting
                                         || doorObject
                                         || object instanceof IsoWindow
                                         || object instanceof IsoCurtain);
@@ -238,6 +281,10 @@ public final class OpeningFade {
                                     && (outdoor != null
                                             ? outdoor.opening(supportingEdge.x(), supportingEdge.y(), supportingEdge.kind())
                                             : near(boundary, supportingEdge, sight));
+                    if (halfOpening && supportingEdge != null) {
+                        near |= hiddenWalls.contains(new OcclusionSnapshot.Wall(
+                                supportingEdge.x(), supportingEdge.y(), floor, supportingEdge.kind()));
+                    }
                     boolean decorationHidden =
                             mainDecoration != null
                                     && hiddenWalls.contains(
@@ -246,7 +293,8 @@ public final class OpeningFade {
                                                     mainDecoration.y(),
                                                     floor,
                                                     mainDecoration.kind()));
-                    float target = mainDecoration != null && (near || decorationHidden) ? 1f : near ? 0.5f : 0;
+                    float target = wallPainting ? (decorationHidden || outdoor != null && near ? 1f : 0f)
+                            : mainDecoration != null && (near || decorationHidden) ? 1f : near ? 0.5f : 0;
                     if (target > 0 && OpeningEdge.translucentFurniture(main)) {
                         target = 0.5f;
                     }
@@ -254,12 +302,12 @@ public final class OpeningFade {
                         target = Math.max(target, NearbyFade.amount(object));
                     }
                     if (target > 0) {
-                        pendingFurniture.merge(object, target, Math::max);
+                        pendingFurniture.merge(object, halfOpening ? Math.min(target, 0.5f) : target, Math::max);
                     }
                 }
                 var overlay = object.getOverlaySprite();
                 var attached = object.getAttachedAnimSprite();
-                if (!nearby
+                if (!nearby && !wallPainting
                         && !furnitureCandidate
                         && !doorCandidate
                         && mainEdge == null
@@ -287,7 +335,9 @@ public final class OpeningFade {
                     // An independent frame may be attached to an ordinary wall object.
                     // Classify each part, never promote that wall's main art to an opening.
                     var edge = sprite == main ? mainEdge : OpeningEdge.ofSprite(sprite, x, y);
-                    if (edge == null && sprite != main) {
+                    boolean painting = sprite == main ? wallPainting
+                            : artwork(sprite);
+                    if (edge == null && sprite != main && !painting) {
                         edge = mainEdge;
                     }
                     var decoration = edge == null ? OpeningEdge.decoration(sprite, x, y) : null;
@@ -302,19 +352,22 @@ public final class OpeningFade {
                                             : hiddenWalls.contains(
                                                     new OcclusionSnapshot.Wall(
                                                             edge.x(), edge.y(), floor, edge.kind())));
-                    if (decoration != null) {
+                    if (decoration != null && !(painting && outdoor != null && opening)) {
                         opening =
                                 hiddenWalls.contains(
                                         new OcclusionSnapshot.Wall(
                                                 decoration.x(), decoration.y(), floor, decoration.kind()));
                     }
-                    if (!opening && !nearObject && !furnitureCandidate && !doorCandidate && !wholeObject) {
+                    if (!painting && !opening && !nearObject && !furnitureCandidate && !doorCandidate && !wholeObject) {
                         continue;
                     }
                     // Opaque combined wall/window art stays structural. Native glass panes may
                     // also use walls_ sheets and must keep their own half-opacity binding.
                     if (sprite.name.toLowerCase(java.util.Locale.ROOT).startsWith("walls_")
+                            && !(object instanceof IsoWindow || object instanceof IsoCurtain)
+                            && !painting
                             && !(doorObject && sprite == main)
+                            && !"Window Frame".equalsIgnoreCase(sprite.getProperties().get("CustomName"))
                             && !OpeningEdge.glassPane(sprite)
                             && !OpeningEdge.doorFrame(sprite)
                             && sprite.getType() != zombie.iso.SpriteDetails.IsoObjectType.windowFN
@@ -387,9 +440,15 @@ public final class OpeningFade {
                             model = -atlas - 2;
                         }
                         var bounds = new ObjectBounds(lx, ly, lz, hx, hy, hz);
-                        float furnitureFade = furnitureCandidate ? furniture.fade(square, bounds) : 0;
+                        float thickness = Math.min(hx - lx, hy - ly);
+                        boolean thinDecor = usePacked && !doorObject && !halfOpening && object.getContainerCount() == 0
+                                && thickness <= 0.13f && Math.max(hx - lx, hy - ly) >= 0.32f
+                                && lz > floor * 2.4494896f + 0.45f && hz - lz >= 0.24f && hz - lz < 1.65f
+                                && "WallObject".equalsIgnoreCase(sprite.getProperties().get("MoveType"));
+                        boolean cutArt = (painting || thinDecor) && (opening || onCutWall(bounds, floor, hiddenWalls));
+                        float furnitureFade = furnitureCandidate ? furniture.fade(square, object, bounds) : 0;
                         float doorFade = doorCandidate ? furniture.doorFade(square, bounds) : 0;
-                        if (!opening && !nearObject && furnitureFade <= 0 && doorFade <= 0 && !wholeObject) {
+                        if (!cutArt && !opening && !nearObject && furnitureFade <= 0 && doorFade <= 0 && !wholeObject) {
                             continue;
                         }
                         float fade =
@@ -400,7 +459,8 @@ public final class OpeningFade {
                                                                 && NearbyFade.upper(sprite, lz - floor * 2.4494896f))
                                                 ? 1f
                                                 : opening || nearObject ? 0.5f : 0);
-                        if (fade > 0 && OpeningEdge.translucentFurniture(sprite)) {
+                        if (cutArt) fade = 1f;
+                        if (fade > 0 && (halfOpening || OpeningEdge.translucentFurniture(sprite))) {
                             fade = 0.5f;
                         }
                         if (wholeObject) {

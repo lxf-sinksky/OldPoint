@@ -86,6 +86,15 @@ public final class OverheadCompat {
         if (player == null) {
             return null;
         }
+        if (ImprovedAim.showing()) {
+            var point = ImpactView.point(player);
+            if (point != null) {
+                double z = player.getZ()+CHEST;
+                double x = point.x-player.getX(), y = point.z-player.getY(), dz = point.y/2.4494896-z;
+                double n = Math.sqrt(x*x+y*y+dz*dz);
+                if (n>0.001) return new Ray(player.getX(),player.getY(),z,x/n,y/n,dz/n);
+            }
+        }
         float dx = player.getForwardDirectionX();
         float dy = player.getForwardDirectionY();
         double length = Math.hypot(dx, dy);

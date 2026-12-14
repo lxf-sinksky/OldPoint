@@ -53,3 +53,7 @@ The following results are historical: they were run on 2026-12-06 at `37758f5`, 
 | Surface Fix and in-game acceptance | Not run. Surface Fix is outside `All`; GPU uploads, the complete hook chain, visual output, input devices, and frame time require separate verification. |
 
 Upstream `0b3d4c0` changes the Camera assertions and adds `SquareObjects` to the Occlusion fixture. These changes address the specific observations above, but the newer suites have not been run here; their current results are unknown.
+
+### Shooting diagnostics
+
+Features > DEBUG contains two opt-in settings. The shot log queues local firearm collision results, including zombie body parts and object identifiers reported by the combat pipeline. Shots without a reported target show "No confirmed hit". The HUD keeps the last five lines and fades them out. Unlimited ammunition uses the single-player reload callbacks and preserves the weapon's existing ammunition count; safe mode still blocks firing.

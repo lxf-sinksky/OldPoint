@@ -127,6 +127,9 @@ local treeClearingRadius = options:addSlider(
     textOrFallback("UI_OldPoint_TreeClearingHelp", "Show folded trees and 3D trees as outlines within the same circle, centred one radius toward the camera. Radius 0 disables the effect.")
 )
 
+local hideUnenteredRooms = options:addTickBox("hideUnenteredRooms", getText("UI_OldPoint_HideUnenteredRooms"), false,
+    getText("UI_OldPoint_HideUnenteredRoomsHelp"))
+
 local stairView = options:addTickBox(
     "stairView", textOrFallback("UI_OldPoint_StairView", "See the upper floor while climbing stairs"), true,
     textOrFallback("UI_OldPoint_StairViewHelp", "On the upper half of a staircase, show the floor at its top with its lighting and the zombies near the landing, as Peek a View does.")
@@ -146,6 +149,8 @@ local tiltFollow = options:addTickBox("tiltFollow", getText("UI_OldPoint_TiltFol
 tiltCurve:addItem(getText("UI_OldPoint_TiltSmooth"), true)
 tiltCurve:addItem(getText("UI_OldPoint_TiltLinear"))
 
+local shotLog = options:addTickBox("shotLog", getText("UI_OldPoint_ShotLog"), false)
+local unlimitedAmmo = options:addTickBox("unlimitedAmmo", getText("UI_OldPoint_UnlimitedAmmo"), false)
 local debugMenu = options:addTickBox("showDebugMenu", getText("UI_OldPoint_ShowDebugMenu"), false,
     getText("UI_OldPoint_ShowDebugMenuHelp"))
 
@@ -164,14 +169,14 @@ cameraButton:addItem("LB", true)
 local mirrorOptions = {
     cameraButton,
     tiltEnabled, tiltFocus, tiltBand, tiltCurve, tiltFollow,
-    debugMenu,
+    debugMenu, shotLog, unlimitedAmmo,
     itemMenu, backpack,
     enterOverheadKey, resetOverheadKey, rotationControl, rotationKey, stepAngle,
     stepLeft, stepRight, viewCycle, startupOverhead, nativeFixedView, verticalViewAdjustment, enteringBuilding, leavingBuilding,
     enteringDriver, leavingDriver, aimingCamera, releasedCamera, playerOutline,
     aimingSystem, visionRange, visionIndicator, visionShade, visionShadeStrength, minimumDistance, maximumDistance,
     steppedZoom, zoomStepSize, padGain, padAssist, padHead, padLock, lockGain,
-    memoryPolicy, treeClearing, treeClearingRadius, stairView
+    memoryPolicy, treeClearing, treeClearingRadius, stairView, hideUnenteredRooms
 }
 local mirrorReady = false
 local minimumMigrationDone = false
@@ -184,11 +189,11 @@ local menuLayout = {
         {"GroupTilt", tiltEnabled, tiltFocus, tiltBand, tiltCurve, tiltFollow}},
     {"SettingsVisual",
         {"GroupVision", visionRange, visionIndicator, visionShade, visionShadeStrength},
-        {"GroupCutaway", playerOutline, treeClearing, treeClearingRadius, stairView}},
+        {"GroupCutaway", playerOutline, treeClearing, treeClearingRadius, stairView, hideUnenteredRooms}},
     {"GroupFeatures",
         {"GroupAimSystem", aimingSystem},
         {"GroupLoot", itemMenu},
-        {"GroupDebug", debugMenu}},
+        {"GroupDebug", debugMenu, shotLog, unlimitedAmmo}},
     {"PadTab",
         {"SettingsAiming", padGain, padAssist, padHead, padLock, lockGain},
         {"GroupLoot", itemMenu, backpack},
@@ -309,6 +314,11 @@ local function applyOptions()
     if OldPointBridge and OldPointBridge.configureGamepadAim then
         OldPointBridge.configureGamepadAim(padGain:getValue(), padAssist:getValue() == true)
     end
+    OldPointShotLogEnabled = shotLog:getValue() == true
+    if OldPointSetUnlimitedAmmo then OldPointSetUnlimitedAmmo(unlimitedAmmo:getValue() == true) end
+    if OldPointBridge and OldPointBridge.configureShotLog then
+        OldPointBridge.configureShotLog(OldPointShotLogEnabled)
+    end
     OldPointDebugMenuEnabled = debugMenu:getValue() == true
     if OldPointBridge and OldPointBridge.setControllerBackpack then
         OldPointBridge.setControllerBackpack(backpack:getValue() == true)
@@ -385,6 +395,9 @@ local function applyOptions()
         local radius = math.max(0, math.min(36, tonumber(treeClearingRadius:getValue()) or 10))
         treeClearingRadius:setValue(radius)
         OldPointBridge.setTreeClearing(treeClearing:getValue() == true and radius > 0, radius)
+    end
+    if OldPointBridge and OldPointBridge.setHideUnenteredRooms then
+        OldPointBridge.setHideUnenteredRooms(hideUnenteredRooms:getValue() == true)
     end
     if OldPointBridge and OldPointBridge.setStairView then
         OldPointBridge.setStairView(stairView:getValue() == true)
