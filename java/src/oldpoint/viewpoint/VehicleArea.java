@@ -12,7 +12,7 @@ import zombie.vehicles.VehiclePart;
 
 /**
  * Vanilla BaseVehicle.renderUsableArea outlines the door or seat area the player can use, in the good highlight
- * colour (dimmed for the best free seat). It draws iso debug lines, which the overhead view never shows. Draw the same
+ * colour. It draws iso debug lines, which the overhead view never shows. Draw the same
  * rectangles projected through the overhead camera.
  */
 final class VehicleArea {
@@ -31,7 +31,7 @@ final class VehicleArea {
             return;
         }
         for (BaseVehicle vehicle : IsoWorld.instance.getCell().getVehicles()) {
-            if (vehicle != null && vehicle.getScript() != null
+            if (vehicle != null && vehicle.getAlpha(IsoPlayer.getPlayerIndex()) != 0 && vehicle.getScript() != null
                     && Math.abs(vehicle.getX() - player.getX()) < REACH
                     && Math.abs(vehicle.getY() - player.getY()) < REACH) {
                 drawFor(vehicle, player);
@@ -41,14 +41,6 @@ final class VehicleArea {
 
     private static void drawFor(BaseVehicle vehicle, IsoPlayer player) {
         VehiclePart part = vehicle.getUseablePart(player);
-        boolean bestSeat = false;
-        if (part == null && vehicle == player.getUseableVehicle()) {
-            int seat = vehicle.getBestSeat(player);
-            if (seat != -1) {
-                part = vehicle.getPassengerDoor(seat);
-                bestSeat = true;
-            }
-        }
         if (part == null) {
             return;
         }
@@ -57,10 +49,9 @@ final class VehicleArea {
             return;
         }
         var color = Core.getInstance().getGoodHighlitedColor();
-        float shade = bestSeat ? 2 / 3f : 1;
-        float r = color.getR() * shade;
-        float g = color.getG() * shade;
-        float b = color.getB() * shade;
+        float r = color.getR();
+        float g = color.getG();
+        float b = color.getB();
         float floor = (float) Math.floor(vehicle.getZ());
         vehicle.getForwardVector(forward);
         rect(center.x, center.y, area.w, area.h / 2, floor, r, g, b);

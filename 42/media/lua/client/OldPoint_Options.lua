@@ -118,6 +118,11 @@ memoryPolicy:addItem(textOrFallback("UI_OldPoint_MemoryAuto", "Automatic (physic
 memoryPolicy:addItem(textOrFallback("UI_OldPoint_MemorySaving", "Memory saving"))
 memoryPolicy:addItem(textOrFallback("UI_OldPoint_MemoryNative", "Viewpoint settings"), true)
 
+local hiddenWallOpacity = options:addSlider(
+    "hiddenWallOpacity", getText("UI_OldPoint_HiddenWallOpacity"), 0, 50, 1, 20,
+    getText("UI_OldPoint_HiddenWallOpacityHelp")
+)
+
 local treeClearing = options:addTickBox(
     "treeClearing", textOrFallback("UI_OldPoint_TreeClearing", "Tree outlines in overhead view"), true
 )
@@ -149,6 +154,8 @@ local tiltFollow = options:addTickBox("tiltFollow", getText("UI_OldPoint_TiltFol
 tiltCurve:addItem(getText("UI_OldPoint_TiltSmooth"), true)
 tiltCurve:addItem(getText("UI_OldPoint_TiltLinear"))
 
+local scenePick = options:addTickBox("scenePick", getText("UI_OldPoint_ScenePick"), false,
+    getText("UI_OldPoint_ScenePickHelp"))
 local shotLog = options:addTickBox("shotLog", getText("UI_OldPoint_ShotLog"), false)
 local unlimitedAmmo = options:addTickBox("unlimitedAmmo", getText("UI_OldPoint_UnlimitedAmmo"), false)
 local debugMenu = options:addTickBox("showDebugMenu", getText("UI_OldPoint_ShowDebugMenu"), false,
@@ -169,14 +176,14 @@ cameraButton:addItem("LB", true)
 local mirrorOptions = {
     cameraButton,
     tiltEnabled, tiltFocus, tiltBand, tiltCurve, tiltFollow,
-    debugMenu, shotLog, unlimitedAmmo,
+    debugMenu, scenePick, shotLog, unlimitedAmmo,
     itemMenu, backpack,
     enterOverheadKey, resetOverheadKey, rotationControl, rotationKey, stepAngle,
     stepLeft, stepRight, viewCycle, startupOverhead, nativeFixedView, verticalViewAdjustment, enteringBuilding, leavingBuilding,
     enteringDriver, leavingDriver, aimingCamera, releasedCamera, playerOutline,
     aimingSystem, visionRange, visionIndicator, visionShade, visionShadeStrength, minimumDistance, maximumDistance,
     steppedZoom, zoomStepSize, padGain, padAssist, padHead, padLock, lockGain,
-    memoryPolicy, treeClearing, treeClearingRadius, stairView, hideUnenteredRooms
+    memoryPolicy, hiddenWallOpacity, treeClearing, treeClearingRadius, stairView, hideUnenteredRooms
 }
 local mirrorReady = false
 local minimumMigrationDone = false
@@ -189,11 +196,11 @@ local menuLayout = {
         {"GroupTilt", tiltEnabled, tiltFocus, tiltBand, tiltCurve, tiltFollow}},
     {"SettingsVisual",
         {"GroupVision", visionRange, visionIndicator, visionShade, visionShadeStrength},
-        {"GroupCutaway", playerOutline, treeClearing, treeClearingRadius, stairView, hideUnenteredRooms}},
+        {"GroupCutaway", playerOutline, hiddenWallOpacity, treeClearing, treeClearingRadius, stairView, hideUnenteredRooms}},
     {"GroupFeatures",
         {"GroupAimSystem", aimingSystem},
         {"GroupLoot", itemMenu},
-        {"GroupDebug", debugMenu, shotLog, unlimitedAmmo}},
+        {"GroupDebug", debugMenu, scenePick, shotLog, unlimitedAmmo}},
     {"PadTab",
         {"SettingsAiming", padGain, padAssist, padHead, padLock, lockGain},
         {"GroupLoot", itemMenu, backpack},
@@ -229,7 +236,7 @@ local function registerMirror()
                 OldPointBridge.settingsToggle(option.id, option.name, section, help, option:getValue() == true)
             elseif option.type == "slider" then
                 -- Register the neutral reset point; applyOptions then syncs the player's saved angle.
-                local initial = option == verticalViewAdjustment and 0
+                local initial = option == hiddenWallOpacity and 20 or option == verticalViewAdjustment and 0
                     or (option == padGain or option == lockGain) and 1
                     or (tonumber(option:getValue()) or option.value)
                 OldPointBridge.settingsNumber(option.id, option.name, section, help,
@@ -396,6 +403,11 @@ local function applyOptions()
         treeClearingRadius:setValue(radius)
         OldPointBridge.setTreeClearing(treeClearing:getValue() == true and radius > 0, radius)
     end
+    if OldPointBridge and OldPointBridge.setHiddenWallOpacity then
+        local opacity = math.max(0, math.min(50, tonumber(hiddenWallOpacity:getValue()) or 20))
+        hiddenWallOpacity:setValue(opacity)
+        OldPointBridge.setHiddenWallOpacity(opacity)
+    end
     if OldPointBridge and OldPointBridge.setHideUnenteredRooms then
         OldPointBridge.setHideUnenteredRooms(hideUnenteredRooms:getValue() == true)
     end
@@ -437,6 +449,11 @@ Events.OnTick.Add(function()
 end)
 
 Events.OnPostUIDraw.Add(function()
+    if OldPointBridge and OldPointBridge.updateScenePick then
+        OldPointBridge.updateScenePick(scenePick:getValue() == true)
+    elseif scenePick:getValue() == true and OldPointBridge and OldPointBridge.drawScenePick then
+        OldPointBridge.drawScenePick()
+    end
     if OldPointBridge and OldPointBridge.drawVehicleArea then OldPointBridge.drawVehicleArea() end
     if OldPointBridge and OldPointBridge.drawImprovedAim then OldPointBridge.drawImprovedAim() end
 end)

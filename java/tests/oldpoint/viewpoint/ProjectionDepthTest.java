@@ -41,6 +41,12 @@ public final class ProjectionDepthTest {
         Matrix4f adjusted = frame.scene.projection;
         close(adjusted.perspectiveNear(), 2.0f, 0.00001f);
         close(adjusted.perspectiveFar(), 400.0f, 0.02f);
+        Matrix4f captured = new Matrix4f(adjusted);
+        ProjectionDepth.blendNear(frame.scene, 0);
+        close(adjusted.perspectiveNear(), 0.05f, 0.00001f);
+        adjusted.set(captured);
+        ProjectionDepth.blendNear(frame.scene, 10);
+        close(adjusted.perspectiveNear(), 2.0f, 0.00001f);
         float[] before = original.get(new float[16]);
         float[] after = adjusted.get(new float[16]);
         for (int i = 0; i < 16; i++) {

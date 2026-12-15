@@ -6,9 +6,9 @@ This repository contains the source code for the OldPoint Project Zomboid mod. I
 
 ## 版本 / Version
 
-仓库版本以 [`42/mod.info`](42/mod.info) 的 `modversion` 为准。当前适配 Project Zomboid **42.22** 与 Project Viewpoint 正式版 **0.1.7**。仓库版本不等于已安装或已发布到创意工坊的版本。
+仓库版本以 [`42/mod.info`](42/mod.info) 的 `modversion` 为准。当前适配 Project Zomboid **42.23** 与 Project Viewpoint 正式版 **0.1.7.1**。仓库版本不等于已安装或已发布到创意工坊的版本。
 
-See `modversion` in [`42/mod.info`](42/mod.info) for the repository version. OldPoint targets Project Zomboid **42.22** and the official Project Viewpoint **0.1.7** release. Installed and published Workshop versions may differ.
+See `modversion` in [`42/mod.info`](42/mod.info) for the repository version. OldPoint targets Project Zomboid **42.23** and the official Project Viewpoint **0.1.7.1** release. Installed and published Workshop versions may differ.
 
 ## 依赖 / Dependencies
 

@@ -19,7 +19,6 @@ import viewpoint.render.WorldRenderer;
 import zombie.characters.IsoPlayer;
 import zombie.characters.Moodles.Moodles;
 import zombie.characters.Stats;
-import zombie.core.random.RandStandard;
 import zombie.iso.IsoGridSquare;
 import zombie.iso.LightingJNI;
 import zombie.iso.weather.ClimateManager;
@@ -180,7 +179,6 @@ public final class VisionHeadingTest {
 
         IsoPlayer.setInstance(player);
         IsoPlayer.players[0] = player;
-        RandStandard.INSTANCE.init();
         ClimateManager.getInstance().setDayLightStrength(1.0f);
         View.enabled = true;
         field(CameraController.class, "topDown").setBoolean(null, true);

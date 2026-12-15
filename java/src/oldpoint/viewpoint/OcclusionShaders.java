@@ -10,6 +10,7 @@ final class OcclusionShaders {
         flat in float vOPSourceBase;
         flat in int vOPGeneratedRoof;
         flat in int vOPObjectKind;
+        flat in vec3 vOPObjectRoot;
         uniform int uOPAtlasIdentity;
         in vec3 vOPStructure;
         in vec3 vOPLift;
@@ -17,16 +18,14 @@ final class OcclusionShaders {
         flat in vec3 vOPPlantBase;
         uniform int uOPInterior;
         uniform int uOPRoundedWalls;
+        uniform float uOPHiddenWallOpacity;
         uniform vec3 uOPOrigin;
         uniform float uOPFloor;
         uniform int uOPForeignUpperCount;
         uniform int uOPRoomShadeCount;
         uniform int uOPRoomShadeOffset;
-        float oldPointRoomLight() {
-          if (uOPInterior==0 || uOPRoomShadeCount==0) return 1.0;
-          vec3 world=vOPStructure+uOPOrigin;
-          if (world.y<uOPFloor-2.4494896-0.05 || world.y>=uOPFloor-0.015) return 1.0;
-          vec2 tile=-world.xz;
+        uniform vec3 uOPEye;
+        float opRoomAt(vec2 tile) {
           for (int i=0;i<uOPRoomShadeCount;i++) {
             vec4 r=texelFetch(uOPData,uOPRoomShadeOffset+i*2);
             if (all(greaterThanEqual(tile,r.xy)) && all(lessThan(tile,r.zw)))
@@ -34,20 +33,29 @@ final class OcclusionShaders {
           }
           return 1.0;
         }
+        float oldPointRoomLight() {
+          if (uOPInterior==0 || uOPRoomShadeCount==0) return 1.0;
+          vec3 world=vOPStructure+uOPOrigin;
+          if (world.y<uOPFloor-2.4494896-0.05 || world.y>=uOPFloor-0.015) return 1.0;
+          vec2 tile=-world.xz;
+          // Sample the visible side of a wall, even when both faces share a grid plane.
+          if (vOPObjectKind==0 && abs(vNormal.y)<0.5 && (vFlags & FLAG_SINGLE_SIDED)!=0
+              && (vFlags & (FLAG_BILLBOARD | FLAG_FACING))==0) {
+            int axis=abs(vNormal.z)>=abs(vNormal.x)?1:0;
+            float plane=round(tile[axis]);
+            if (abs(tile[axis]-plane)<0.06) {
+              vec2 eye=-(uOPEye+uOPOrigin).xz;
+              tile[axis]=plane+(eye[axis]<plane?-0.02:0.02);
+            }
+          }
+          return opRoomAt(tile);
+        }
         uniform vec3 uOPPlayer;
         uniform vec3 uOPDirection;
-        uniform vec3 uOPEye;
         uniform int uOPRoomCount;
         uniform int uOPWallCount;
         uniform int uOPStructureWallCount;
         uniform int uOPBoundaryCount;
-        float oldPointWallNoise(vec3 world) {
-          ivec3 cell=ivec3(floor(world*24.0));
-          uint hash=uint(cell.x)*73856093u ^ uint(cell.y)*19349663u ^ uint(cell.z)*83492791u;
-          hash^=hash>>13;
-          hash*=1274126177u;
-          return float(hash&0x00ffffffu)*(1.0/16777216.0);
-        }
         // Fit the end silhouette to vanilla wallcutaways.png: horizontal
         // distances span a wall tile, heights span a storey. Separate radii
         // avoid treating that rectangular coordinate system as a square.
@@ -100,12 +108,22 @@ final class OcclusionShaders {
 
         void oldPointInterior() {
           if (uOPInterior == 0) return;
+          // Discard furniture before the opening/fade branches. A black colour still writes depth.
+          if (uOPRoomShadeCount>0 && vOPObjectKind!=0) {
+            vec3 root=vOPObjectRoot+uOPOrigin;
+            if (root.y>=uOPFloor-2.4494896-0.05 && root.y<uOPFloor-0.015
+                && opRoomAt(-root.xz)<=0.001) discard;
+            // A wall-mounted model's pivot can lie across the boundary from its visible face.
+            if (oldPointRoomLight()<=0.001) discard;
+          }
           if (vOPTreeFade>0.0 && fadeNoise()>=1.0-vOPTreeFade) discard;
           // Native underground rendering caps the displayed levels globally,
           // including streets and vegetation outside the occupied room.
           if (uOPFloor<=0.0 && (vOPSourceBase>=uOPFloor-0.015
               || vOPSourceBase < -99999.0 && (vOPStructure+uOPOrigin).y>=uOPFloor-0.015)) discard;
           if (vOPOpening>=0) {
+            if (uOPRoomShadeCount>0 && vOPObjectKind==0
+                && opRoomAt(opOpeningRoot(vOPOpening).xy)<=0.001) discard;
             // Use the same coverage and frame-noise convention as rigid models.
             if (fadeNoise()>=1.0-opOpeningMin(vOPOpening).w) discard;
             return;
@@ -195,16 +213,21 @@ final class OcclusionShaders {
                 if (ends.x>0.5) target=max(target,oldPointRoundedWallHeight(along));
                 if (ends.y>0.5) target=max(target,oldPointRoundedWallHeight(1.0-along));
                 if (amount>0.0 && world.y>w.z+target*2.4494896) {
-                  discard;
+                  fade=1.0;
                 }
               } else {
                 fade=max(fade,amount);
               }
             }
           }
-          // Only structural wall fading needs camera-stable coverage. Opening,
-          // furniture and decoration art keeps its original fine screen dither.
-          if (fade>0.0 && oldPointWallNoise(world)<fade) {
+          // Leave the depth buffer clear. Only the translucent pass contributes wall colour.
+          if (fade>0.0) {
+        #ifdef OP_WALL_BLEND
+            if (OP_WALL_BLEND && uOPHiddenWallOpacity>0.0) {
+              opWallAlpha=uOPHiddenWallOpacity;
+              return;
+            }
+        #endif
             discard;
           }
         }
@@ -213,6 +236,33 @@ final class OcclusionShaders {
     static String shader(String path, String source) {
         if (source == null || source.contains("void oldPointInterior()")) {
             return source;
+        }
+        // Both sprite and baked-wall samplers include this body. Preserve texture holes,
+        // but admit opaque texels of selected walls into VP's existing translucent pass.
+        if (path.equals("lib/sample_sprite_body.glsl")) {
+            return source.replace("c.a >= uAlphaRange.y) discard;", """
+                    (c.a >= uAlphaRange.y
+                    #ifdef OP_WALL_BLEND
+                      && opWallAlpha<=0.0
+                    #endif
+                    )) discard;
+                    """);
+        }
+        boolean forward = path.equals("forward.frag");
+        if (forward || path.equals("iris/mesh_fragment.glsl")) {
+            String include = "#include \"lib/sample_sprite.glsl\"";
+            String pass = forward ? "true" : "(uIrisTranslucent != 0)";
+            source = source.replace(include, "#define OP_WALL_BLEND " + pass
+                    + "\nfloat opWallAlpha=0.0;\n" + include);
+            if (forward) {
+                source = source.replace("c.a, fromEye); return;",
+                                "opWallAlpha>0.0 ? c.a*opWallAlpha : c.a, fromEye); return;")
+                        .replace("translucent(color, alpha, fromEye);",
+                                "translucent(color, opWallAlpha>0.0 ? c.a*opWallAlpha : alpha, fromEye);");
+            } else {
+                source = source.replace("if (uIrisTranslucent == 0) c.a = 1.0;",
+                        "if (uIrisTranslucent == 0) c.a = 1.0; else if (opWallAlpha>0.0) c.a *= opWallAlpha;");
+            }
         }
         boolean terrainFragment =
                 path.equals("gbuffer.frag")

@@ -96,7 +96,11 @@ public final class OpeningFade {
         var props = sprite.getProperties();
         String label = (props.get("CustomName") + " " + props.get("GroupName") + " " + sprite.name)
                 .toLowerCase(java.util.Locale.ROOT);
-        return label.contains("painting") || label.contains("poster") || label.contains("picture")
+        return "Notices".equalsIgnoreCase(props.get("CustomName"))
+                || "WallObject".equalsIgnoreCase(props.get("MoveType"))
+                        && "Paper".equalsIgnoreCase(props.get("Material"))
+                || label.contains("papernotices_") || label.contains("newspaper") || label.contains("painting")
+                || label.contains("poster") || label.contains("picture")
                 || label.contains("wall art") || label.contains("wallart");
     }
 
@@ -127,7 +131,8 @@ public final class OpeningFade {
             List<Layout.Rect> occupied,
             Layout.Sight sight,
             OutdoorCutaway.Selection outdoor,
-            java.util.Set<OcclusionSnapshot.Wall> hiddenWalls) {
+            java.util.Set<OcclusionSnapshot.Wall> hiddenWalls,
+            List<Layout.Rect> blackRooms) {
         var cell = IsoWorld.instance.getCell();
         var viewed = StairView.square(player);
         var own = viewed == null ? null : viewed.getRoom();
@@ -149,6 +154,7 @@ public final class OpeningFade {
             }
         }
         faces = 31 * faces + hiddenWalls.hashCode();
+        faces = 31 * faces + blackRooms.hashCode();
         long now = System.nanoTime();
         var old = cached;
         boolean valid =
@@ -177,7 +183,9 @@ public final class OpeningFade {
         if (!same) {
             var furniture = outdoor == null ? FurnitureOcclusion.context(player, sight) : null;
             int minX = cx + 48, maxX = cx - 48, minY = cy + 48, maxY = cy - 48;
-            for (var r : occupied) {
+            var regions = new ArrayList<>(occupied);
+            regions.addAll(blackRooms);
+            for (var r : regions) {
                 minX = Math.min(minX, Math.max(cx - 48, r.x() - 1));
                 maxX = Math.max(maxX, Math.min(cx + 48, r.x() + r.width()));
                 minY = Math.min(minY, Math.max(cy - 48, r.y() - 1));
@@ -234,7 +242,8 @@ public final class OpeningFade {
         scan.begin();
         while (scan.next()) {
             int x = scan.x, y = scan.y;
-            if (!border(occupied, x, y) && !cutTiles.contains(((long) x << 32) | (y & 0xffffffffL))
+            boolean blackTile = Layout.contains(blackRooms, x, y);
+            if (!blackTile && !border(occupied, x, y) && !cutTiles.contains(((long) x << 32) | (y & 0xffffffffL))
                     && !(furniture != null && furniture.nearCurrent(x, y))
                     && !(outdoor != null && nearbyArea.contains(x + 0.5f, y + 0.5f))) {
                 continue;
@@ -341,9 +350,15 @@ public final class OpeningFade {
                         edge = mainEdge;
                     }
                     var decoration = edge == null ? OpeningEdge.decoration(sprite, x, y) : null;
+                    if (painting && sprite != main && edge == null && decoration == null) {
+                        decoration = mainEdge != null ? mainEdge : mainDecoration;
+                    }
                     if (edge == null) {
                         edge = decoration;
                     }
+                    // A painting or notice can be on an intact wall. Keep the source binding
+                    // separate from the wall owner so hiding an overlay cannot hide its wall.
+                    boolean blackout = blackTile && (painting || decoration != null && !doorObject && !halfOpening);
                     boolean nearObject = nearby && NearbyFade.eligible(object, sprite);
                     boolean opening =
                             edge != null
@@ -358,7 +373,8 @@ public final class OpeningFade {
                                         new OcclusionSnapshot.Wall(
                                                 decoration.x(), decoration.y(), floor, decoration.kind()));
                     }
-                    if (!painting && !opening && !nearObject && !furnitureCandidate && !doorCandidate && !wholeObject) {
+                    if (!blackout && !painting && !opening && !nearObject && !furnitureCandidate
+                            && !doorCandidate && !wholeObject) {
                         continue;
                     }
                     // Opaque combined wall/window art stays structural. Native glass panes may
@@ -440,6 +456,10 @@ public final class OpeningFade {
                             model = -atlas - 2;
                         }
                         var bounds = new ObjectBounds(lx, ly, lz, hx, hy, hz);
+                        if (blackout) {
+                            result.add(new Instance(model, rx, ry, up, bounds, art, 1f));
+                            continue;
+                        }
                         float thickness = Math.min(hx - lx, hy - ly);
                         boolean thinDecor = usePacked && !doorObject && !halfOpening && object.getContainerCount() == 0
                                 && thickness <= 0.13f && Math.max(hx - lx, hy - ly) >= 0.32f

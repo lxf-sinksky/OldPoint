@@ -40,7 +40,7 @@ function Invoke-JavaTest {
 # Compile only the suites being run, into one isolated test output directory.
 $tests = @()
 if ($selected -contains 'Hooks') {
-    $tests += 'HookInliningTest', 'ProjectionDepthTest', 'SquareObjectsTest', 'VisionHeadingTest', 'ControllerMenuLuaTest', 'GamepadMotionTest'
+    $tests += 'HookInliningTest', 'CameraBlendTest', 'WindowSurfaceTest', 'ProjectionDepthTest', 'SquareObjectsTest', 'VisionHeadingTest', 'ControllerMenuLuaTest', 'GamepadMotionTest'
 }
 if ($selected -contains 'Occlusion') { $tests += 'OcclusionRulesTest', 'CutawayGeometryTest', 'CutawayProjectionTest' }
 if ($selected -contains 'Reference') { $tests += 'NativeWallContour', 'NativeWallContourTest', 'CutawayProjectionTest' }

@@ -93,14 +93,12 @@ final class OutdoorCutaway {
         }
         // At most 13 evaluations/sec while moving; refresh stationary topology
         // periodically too, for native room/structure/visibility changes.
-        // While aiming the aimed-at spot moves with the cursor, so keep the short refresh.
-        boolean aiming = player.isAiming();
         if (same && (now - old.time < 75_000_000L
-                || !aiming && near(old.eye, eye) && now - old.time < 200_000_000L)) {
+                || near(old.eye, eye) && now - old.time < 200_000_000L)) {
             return old.result;
         }
         var camera = CutawayProjection.Camera.perspective(eye);
-        // Cursor and extended wall targets must never collapse distant roofs.
+        // Extended wall targets must never collapse distant roofs.
         var body = List.of(CutawayGeometry.Target.body(player.getX(), player.getY()));
         var targets = includeWalls ? OutdoorTargets.capture(player, eye) : body;
         var buildings = local(player, now);

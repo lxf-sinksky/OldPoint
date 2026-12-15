@@ -1,3 +1,6 @@
+-- Exercise left-stick camera mode with the shoulder button released.
+OldPointPadCameraLB = false
+JoypadButton = { LeftBump = { isDown = function() return false end } }
 function require() end
 local function event() return { Add = function(f) tick = f end } end
 Events = { OnTickEvenPaused = event(), OnGameStart = { Add = function() end } }

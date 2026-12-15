@@ -2,6 +2,8 @@
 
 Wall cutaway consists of target-space selection, continuous projection, endpoint contours and GPU clipping. Capture supplies room, visibility, peeking and object-existence semantics; projection does not replace game semantics.
 
+Outdoor cutaways protect the player, nearby visible outdoor space and native window peeking. Moving the reticle does not add targets. Extended wall targets exclude building interiors. Roof selection uses the player footprint alone.
+
 ```text
 room / outdoor targets → project walls or buildings → intersect target area
                       → prioritize main walls and limit capacity
@@ -36,7 +38,7 @@ d_b * abs(u_a) < d_a * abs(u_b)
 
 The front-left policy requires `u_a < 0 < u_b`, `d_a > 0`, and `d_b > 0`, then checks for the selected physical continuation at the other end. Perspective computes `h` per intersection; orthographic input shares one direction.
 
-Walls switch directly to their final selected contour and restore on deselection. Main-wall strength is 1; there is no 0.22-second transition history. The retained shape is a 10% low wall plus endpoint arcs, using the original materials and shader filtering. Doors, windows, and furniture fade independently.
+Walls switch directly to the selected contour and restore on deselection. Camera controls → Occlusion options → Hidden wall opacity controls alpha (0–50%, default 20%). The opaque pass discards the cut portion. Near walls use VP's existing translucent pass for the built-in renderer and Iris. Chunks outside VP's translucent range retain the full cut. The low wall and endpoint arcs stay solid. Doors, windows, and furniture fade independently.
 
 ## Object Identity and Combined Surfaces
 

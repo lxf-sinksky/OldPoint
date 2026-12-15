@@ -137,7 +137,7 @@ public final class PickTargets {
         return sprite != null && !sprite.solidfloor;
     }
 
-    private static float surfaceError(TileMesh mesh, Texture texture, IsoObject object, MousePick.Hit hit) {
+    static float surfaceError(TileMesh mesh, Texture texture, IsoObject object, MousePick.Hit hit) {
         Vector3f direction = new Vector3f(hit.dirX(), hit.dirUp(), hit.dirY()).normalize();
         Vector3f origin =
                 new Vector3f((float) hit.x(), (float) (hit.z() * 2.4494896), (float) hit.y()).fma(-0.2f, direction);
@@ -270,7 +270,7 @@ public final class PickTargets {
         return across >= 0 && across <= 1 && height >= 0 && height <= 2.4494896f ? distance : Float.POSITIVE_INFINITY;
     }
 
-    private static float packDistance(PackBind pack, IsoObject object, Vector3f origin, Vector3f direction) {
+    static float packDistance(PackBind pack, IsoObject object, Vector3f origin, Vector3f direction) {
         float[] bounds = pack.model.bounds();
         if (bounds == null || bounds.length < 6 || pack.scale <= 0) {
             return Float.POSITIVE_INFINITY;
@@ -309,7 +309,7 @@ public final class PickTargets {
         return near;
     }
 
-    private static float surfaceDistance(
+    static float surfaceDistance(
             TileMesh mesh, Texture texture, IsoObject object, Vector3f worldOrigin, Vector3f direction) {
         if (mesh == null || mesh.data == null) {
             return Float.POSITIVE_INFINITY;
@@ -372,6 +372,7 @@ public final class PickTargets {
     }
 
     public static void clear() {
+        SceneInspector.clear();
         cachedHit = null;
         cachedOriginal = cachedResolved = null;
     }

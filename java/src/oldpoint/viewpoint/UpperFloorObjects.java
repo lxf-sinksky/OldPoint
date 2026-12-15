@@ -29,7 +29,8 @@ public final class UpperFloorObjects {
     public static boolean hidden(Frame frame, IsoGridSquare square) {
         return square != null
                 && CameraDrawing.frameTopDown(frame)
-                && Interior.hidePoint(frame.scene, square.getX() + 0.5f, square.getY() + 0.5f, square.getZ());
+                && (Interior.blackRoom(frame.scene, square.getX(), square.getY(), square.getZ())
+                        || Interior.hidePoint(frame.scene, square.getX() + 0.5f, square.getY() + 0.5f, square.getZ()));
     }
 
     @Patch(className = "viewpoint.models.Corpses", methodName = "listed", strictMatch = true)
@@ -139,7 +140,8 @@ public final class UpperFloorObjects {
                 return;
             }
             var square = result.getSquare();
-            if (square != null && Interior.hidePoint(null, square.getX() + 0.5f, square.getY() + 0.5f, square.getZ())) {
+            if (square != null && (Interior.blackRoom(null, square.getX(), square.getY(), square.getZ())
+                    || Interior.hidePoint(null, square.getX() + 0.5f, square.getY() + 0.5f, square.getZ()))) {
                 result = null;
             }
         }

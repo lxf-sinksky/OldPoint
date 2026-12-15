@@ -10,6 +10,7 @@ OldPoint extends Viewpoint with an overhead camera, aiming and interaction adapt
 | `OrbitInput`, `ResetMotion`, `Zoom`, `Layout` | Orbit input, cursor restoration, transitions, zoom and geometry. |
 | `ProjectionDepth`, `TiltShift` | Scene depth parameters and tilt-shift post-processing. |
 | `CameraCapture`, `CameraDrawing` | Publish camera snapshots per Frame; bind and read them on the drawing thread. |
+| `CameraBlend` | Capture the player anchor and destination mode per frame. On return from VP's `SceneDrawer.moved(long, boolean)`, blend the final eye, direction and projection unless VP owns a view move. |
 | `Pointer`, `MouseInteraction`, `WorldContext` | Screen-to-world picking and mouse/context-menu interaction. |
 | `GamepadAim`, `GamepadCursorMotion`, `HeldControllerAim`, `BallisticsAim` | Controller cursor, held aim, and ballistic aiming. |
 | `ControllerCameraControl`, `ControllerItemMenu`, `ControllerLootGroup` | Controller camera panel, item menu, and same-square groups; Lua supplies panel and menu behavior. |
@@ -38,6 +39,7 @@ shader hook → OcclusionShaders
 ### Capture and Drawing Invariants
 
 - Camera snapshots are keyed by Frame, occlusion snapshots by SceneData; their lifetimes are separate. Publish the camera snapshot before occlusion capture.
+- Manual and automatic mode changes share a render-thread transition (250 ms between first and third person, 450 ms with overhead). Changes during a blend restart from the displayed pose. VP free views bypass this hook. Overhead near clipping follows the boom until normal depth is safe. Picking, visibility and player controls switch immediately to the destination mode. Check alignment, clipping and model visibility in game.
 - Drawing reads captured state without advancing orbit or opacity. Ordinary views and `frame.onCamera` overwrite stale overhead markers on reused frames.
 - Bind a thread-local snapshot at draw start and release it at end; continue necessary cleanup even if an intermediate cleanup fails, then propagate the exception.
 - Snapshot origin, player, direction, and eye use Viewpoint rendering axes; rectangles, wall positions, and floor use game coordinates. Captured lists and tree arrays are owned by capture and treated as read-only by consumers, not fully copied each frame.

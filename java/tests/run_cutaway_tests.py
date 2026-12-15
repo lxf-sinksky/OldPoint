@@ -56,8 +56,12 @@ public class IsoRoom {
     public zombie.iso.RoomDef getRoomDef(){return def;}
 }
 """,
+    "zombie/iso/objects/GridSquareEdge.java": """package zombie.iso.objects;
+public enum GridSquareEdge { NORTH, WEST }
+""",
     "zombie/iso/IsoGridSquare.java": """package zombie.iso;
 public class IsoGridSquare {
+    public Object getWindow(zombie.iso.objects.GridSquareEdge edge){return null;}
     public int x,y,z;
     public boolean visible = true;
     public final java.util.ArrayList<Object> objects = new java.util.ArrayList<>(java.util.List.of(new Object()));
@@ -132,7 +136,8 @@ public class IsoPlayer extends IsoGameCharacter { public boolean aiming; public 
     "oldpoint/viewpoint/OcclusionSnapshot.java": """package oldpoint.viewpoint;
 record OcclusionSnapshot() {
     record Wall(int x,int y,int floor,int kind){}
-    record Fading(Wall wall,float amount,boolean startArc,boolean endArc,boolean maskOnly){
+    record Fading(Wall wall,float amount,boolean startArc,boolean endArc,boolean maskOnly,boolean window){
+        Fading(Wall w,float a,boolean s,boolean e,boolean m){this(w,a,s,e,m,false);}
         Fading(Wall wall,float amount,boolean startArc,boolean endArc){this(wall,amount,startArc,endArc,false);}
         Fading(Wall wall,float amount){this(wall,amount,false,false,false);}
     }

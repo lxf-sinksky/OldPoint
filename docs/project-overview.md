@@ -4,7 +4,7 @@
 
 ## Project and Runtime
 
-OldPoint is a client-side Project Zomboid Build 42 mod that adds a playable overhead view to Viewpoint and adapts camera movement, mouse and controller aiming, interaction, vision, and building occlusion. The game supplies the world, player, native input, and Lua runtime; Viewpoint owns view state and rendering; ZombieBuddy supplies Java hooks and Lua exposure. The target combination is game `42.22`, official Viewpoint `0.1.7`, its `PZVoxelStudioViewpoint` model mod, and ZombieBuddy `2.3.0` or later.
+OldPoint is a client-side Project Zomboid Build 42 mod that adds a playable overhead view to Viewpoint and adapts camera movement, mouse and controller aiming, interaction, vision, and building occlusion. The game supplies the world, player, native input, and Lua runtime; Viewpoint owns view state and rendering; ZombieBuddy supplies Java hooks and Lua exposure. The target combination is game `42.23`, official Viewpoint `0.1.7.1`, its `PZVoxelStudioViewpoint` model mod, and ZombieBuddy `2.3.0` or later.
 
 - [`42/`](../42/) is the mod distribution tree: metadata, Lua, translations, and the packaged `OldPoint.jar`.
 - [`java/src/oldpoint/viewpoint/`](../java/src/oldpoint/viewpoint/) contains the Java product code in one package; [`java/tests/`](../java/tests/) contains offline tests and fixtures.
@@ -56,4 +56,8 @@ Upstream `0b3d4c0` changes the Camera assertions and adds `SquareObjects` to the
 
 ### Shooting diagnostics
 
-Features > DEBUG contains two opt-in settings. The shot log queues local firearm collision results, including zombie body parts and object identifiers reported by the combat pipeline. Shots without a reported target show "No confirmed hit". The HUD keeps the last five lines and fades them out. Unlimited ammunition uses the single-player reload callbacks and preserves the weapon's existing ammunition count; safe mode still blocks firing.
+Features > DEBUG includes a scene object inspector, off by default. In overhead view, hover over a static object to see VP's world coordinates, object type, sprite name and ID, and index within its square. Cyan boxes mark a nearby mesh surface match. Yellow boxes indicate a model bounding box estimate. A sprite ID can be shared by multiple instances. The inspector skips moving objects and solid floors and may show coordinates alone. It does not identify individual parts of a single model.
+
+Improved aim requests and resolves a scene sample at the mouse or controller reticle during UI drawing independently of the inspector toggle. The toggle controls the overlay. Character selection retains priority. For transparent glass, `WindowSurface` checks closed, intact native windows up to five scene units in front of the depth sample. Ordinary and full-height panes use approximate rectangles, so custom frames can differ. The current ray must still intersect the pane. The contact display keeps its identity for coincident surfaces in the same square. The game retains collision and breakage decisions. Other static scenery uses tile meshes and texture masks, with depth or floor fallback. The inspector shows the reticle centre before spread.
+
+The shot log queues local firearm collision results, including zombie body parts and object identifiers reported by the combat pipeline. Shots without a reported target show "No confirmed hit". The HUD keeps the last five lines and fades them out. Unlimited ammunition uses the single-player reload callbacks and preserves the weapon's existing ammunition count; safe mode still blocks firing.

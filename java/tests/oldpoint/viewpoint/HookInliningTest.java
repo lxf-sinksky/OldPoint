@@ -27,7 +27,11 @@ public final class HookInliningTest {
         check("AimCamera$NativePanPatch", false);
         check("TerrainCamera$ThirdPatch", true);
         check("Bridge$OverheadCrosshairPatch", false);
-        System.out.println("PASS 4 production Hooks inlined into a foreign package");
+        check("CameraBlend", false);
+        check("UpperFloorObjects$PickPatch", false);
+        CameraBlendTest.run();
+        WindowSurfaceTest.run();
+        System.out.println("PASS 6 production Hooks inlined into a foreign package");
     }
 
     private static void check(String nestedName, boolean hasFrame) throws Exception {
@@ -82,7 +86,9 @@ public final class HookInliningTest {
                                                         ? ADVICE + "Return;"
                                                         : descriptor.equals(PATCH + "Argument;")
                                                                 ? ADVICE + "Argument;"
-                                                                : descriptor;
+                                                                : descriptor.equals(PATCH + "This;")
+                                                                        ? ADVICE + "This;"
+                                                                        : descriptor;
                                         return super.visitParameterAnnotation(parameter, mapped, visible);
                                     }
                                 };
@@ -96,6 +102,43 @@ public final class HookInliningTest {
                         return defineClass(name, bytes, 0, bytes.length);
                     }
                 }.define();
+        if (nestedName.equals("UpperFloorObjects$PickPatch")) {
+            var type = zombie.iso.IsoObject.class;
+            Class<?> fixture = new ByteBuddy().subclass(Object.class).name("viewpoint.interact.MouseTargetsFixture")
+                    .defineMethod("object", type, Visibility.PUBLIC, Ownership.STATIC)
+                    .withParameters(type)
+                    .intercept(FixedValue.argument(0))
+                    .visit(Advice.to(advice, ClassFileLocator.Simple.of(name, bytes)).on(named("object")))
+                    .make().load(HookInliningTest.class.getClassLoader(), ClassLoadingStrategy.Default.WRAPPER)
+                    .getLoaded();
+            // Both a real return value and a square are required to reach the cross-package room check.
+            var object = new zombie.iso.IsoObject();
+            object.square = new zombie.iso.IsoGridSquare(null, null, 1, 1, 0);
+            var topDown = CameraController.class.getDeclaredField("topDown");
+            topDown.setAccessible(true);
+            viewpoint.core.View.enabled = true;
+            topDown.setBoolean(null, true);
+            try {
+                if (fixture.getMethod("object", type).invoke(null, object) != object) {
+                    throw new AssertionError("No hidden room snapshot should leave the object selectable");
+                }
+            } finally {
+                topDown.setBoolean(null, false);
+                viewpoint.core.View.enabled = false;
+            }
+            return;
+        }
+        if (nestedName.equals("CameraBlend")) {
+            Class<?> fixture = new ByteBuddy().subclass(Object.class).name("viewpoint.BlendFixture")
+                    .defineMethod("moved", boolean.class, Visibility.PUBLIC)
+                    .withParameters(long.class, boolean.class)
+                    .intercept(FixedValue.value(true))
+                    .visit(Advice.to(advice, ClassFileLocator.Simple.of(name, bytes)).on(named("moved")))
+                    .make().load(HookInliningTest.class.getClassLoader(), ClassLoadingStrategy.Default.WRAPPER)
+                    .getLoaded();
+            fixture.getMethod("moved", long.class, boolean.class).invoke(fixture.getConstructor().newInstance(), 1L, true);
+            return;
+        }
         Class<?>[] parameters = hasFrame ? new Class<?>[] {Object.class} : new Class<?>[0];
         Class<?> target =
                 new ByteBuddy()

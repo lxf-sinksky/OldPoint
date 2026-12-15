@@ -79,6 +79,7 @@ public class IsoSpriteInstance {public IsoSprite parentSprite;}'''
     stubs['zombie/iso/IsoObject.java'] = '''package zombie.iso;
 import zombie.iso.sprite.*;
 public class IsoObject {
+ public int getContainerCount(){return 0;}
  public IsoSprite sprite,overlay; public IsoGridSquare square;
  public java.util.ArrayList<IsoSpriteInstance> attached=new java.util.ArrayList<>();
  public IsoSprite getSprite(){return sprite;} public IsoSprite getOverlaySprite(){return overlay;}
@@ -90,6 +91,7 @@ public class IsoObject {
     stubs['zombie/iso/IsoGridSquare.java'] = stubs['zombie/iso/IsoGridSquare.java'].replace(
         'java.util.ArrayList<Object>', 'java.util.ArrayList<IsoObject>').replace(
         'java.util.List.of(new Object())', 'java.util.List.of(new IsoObject())')
+    stubs['zombie/iso/objects/IsoLightSwitch.java'] = 'package zombie.iso.objects; public class IsoLightSwitch extends zombie.iso.IsoObject{}'
     for name in ('IsoDoor', 'IsoWindow', 'IsoCurtain'):
         stubs[f'zombie/iso/objects/{name}.java'] = f'''package zombie.iso.objects;
 public class {name} extends zombie.iso.IsoObject {{
@@ -137,7 +139,7 @@ class FurnitureOcclusion {static Context context(zombie.characters.IsoGameCharac
   boolean candidate(zombie.iso.IsoGridSquare s,zombie.iso.IsoObject o,zombie.iso.sprite.IsoSprite a){return false;}
   boolean doorCandidate(zombie.iso.IsoGridSquare s,OpeningEdge.Edge e){return false;}
   boolean nearWall(OpeningEdge.Edge e){return false;}
-  float fade(zombie.iso.IsoGridSquare s,ObjectBounds b){return 0;}
+  float fade(zombie.iso.IsoGridSquare s,zombie.iso.IsoObject o,ObjectBounds b){return 0;}
   float doorFade(zombie.iso.IsoGridSquare s,ObjectBounds b){return 0;}
  }}'''
     properties = tiles(args.tiles)
@@ -158,6 +160,9 @@ public class FullHeightWindowTest {
   return capture(object,kind,true);
  }
  static OpeningFade.Capture capture(IsoObject object,int kind,boolean selected){
+  return capture(object,kind,selected,List.of());
+ }
+ static OpeningFade.Capture capture(IsoObject object,int kind,boolean selected,List<Layout.Rect> dark){
   IsoWorld.instance=new IsoWorld();OpeningFade.clear();
   var cell=IsoWorld.instance.getCell();var square=new IsoGridSquare();square.objects.clear();
   square.x=square.y=0;square.objects.add(object);object.square=square;cell.put(square);
@@ -168,7 +173,7 @@ public class FullHeightWindowTest {
   for(int frame=0;frame<128;frame++){
    CaptureScan.startFrame();
    try{result=OpeningFade.capture(player,List.of(new Layout.Rect(-1,-1,4,4)),eye,outdoors,
-      Set.of(new OcclusionSnapshot.Wall(0,0,0,kind)));}
+      selected?Set.of(new OcclusionSnapshot.Wall(0,0,0,kind)):Set.of(),dark);}
    finally{CaptureScan.endFrame();}
   }
   return result;
@@ -181,6 +186,34 @@ public class FullHeightWindowTest {
   System.out.println("PASS "+name);
  }
  public static void main(String[] args){
+  for(String label:new String[]{"Painting","Picture","Notices","Newspaper","Torn Poster"}){
+   var art=new IsoObject();art.sprite=new IsoSprite();art.sprite.name="wall_decor_01_0";
+   art.sprite.props.set("CustomName",label);art.sprite.props.set("MoveType","WallObject");
+   art.sprite.props.set("Facing","S");
+   var dark=List.of(new Layout.Rect(0,0,1,1));
+   var hidden=capture(art,1,false,dark);
+   if(hidden.instances().isEmpty()||hidden.instances().stream().anyMatch(i->i.fade()!=1f||i.owner()!=null))
+    throw new AssertionError("Intact wall in dark room "+label);
+   var bright=capture(art,1,false,List.of(new Layout.Rect(0,-1,1,1)));
+   if(bright.instances().stream().anyMatch(i->i.fade()>0))throw new AssertionError("Bright side "+label);
+   var host=new IsoObject();host.sprite=new IsoSprite();host.sprite.name="walls_exterior_house_01_0";
+   host.sprite.props.set("WallN","");host.overlay=art.sprite;
+   var overlay=capture(host,1,false,dark);
+   if(overlay.instances().size()!=1||overlay.instances().get(0).fade()!=1f||overlay.furniture().containsKey(host))
+    throw new AssertionError("Overlay changed supporting wall "+label);
+   System.out.println("PASS dark room, shared wall and overlay "+label);
+  }
+  for(String key:new String[]{"papernotices_01_1","trash_walls_01_3","location_community_medical_01_156"}){
+   var note=new IsoObject();note.sprite=new IsoSprite();note.sprite.name=key;
+   note.sprite.props.set("CustomName","Notices");note.sprite.props.set("MoveType","WallObject");
+   note.sprite.props.set("Facing","S");
+   var cut=capture(note,1);
+   if(cut.instances().isEmpty()||cut.instances().stream().anyMatch(i->i.fade()!=1f))
+    throw new AssertionError("Missing notice fade "+key);
+   if(capture(note,1,false).instances().stream().anyMatch(i->i.fade()>0))
+    throw new AssertionError("Uncut notice hidden "+key);
+   System.out.println("PASS notice follows wall "+key);
+  }
   var door=new IsoDoor(true);door.sprite=new IsoSprite();door.sprite.name="fixtures_doors_01_0";
   half("door control",door,1,1);
   for(int id:new int[]{32,33,40,41}){

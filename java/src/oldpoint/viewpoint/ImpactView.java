@@ -11,6 +11,7 @@ public final class ImpactView {
     private static final float H = 2.4494896f;
     private static final class Work {
         boolean picked;
+        WindowSurface.Pane pane;
         final zombie.iso.Vector2 cursor = new zombie.iso.Vector2();
         final Vector3f origin = new Vector3f(), direction = new Vector3f(), floor = new Vector3f();
     }
@@ -26,14 +27,11 @@ public final class ImpactView {
             mx=Math.round(cursor.x);
             my=Math.round(cursor.y);
         }
-        {
-            var core=zombie.core.Core.getInstance();
-            var ask=MousePick.ask;
-            if (ask==null || ask.x()!=mx || ask.y()!=my || ask.screenWidth()!=core.getScreenWidth()
-                    || ask.screenHeight()!=core.getScreenHeight())
-                MousePick.ask=new MousePick.Ask(mx,my,core.getScreenWidth(),core.getScreenHeight());
-        }
+        SceneInspector.request(mx, my);
         if (hit == null || hit.ask() == null
+                || hit.ask().screenWidth() != zombie.core.Core.getInstance().getScreenWidth()
+                || hit.ask().screenHeight() != zombie.core.Core.getInstance().getScreenHeight()
+                || !Double.isFinite(hit.x()) || !Double.isFinite(hit.y())
                 || Math.abs(hit.ask().x()-mx) > 3
                 || Math.abs(hit.ask().y()-my) > 3
                 || !Double.isFinite(hit.z()) || hit.z() < -32 || hit.z() > 32) return false;
@@ -41,6 +39,10 @@ public final class ImpactView {
         float x = origin.x+t*dir.x, y = origin.z+t*dir.z;
         if (!(t > 0 && Math.hypot(x-hit.x(), y-hit.y()) < 0.35 + Math.hypot(
                 ImprovedAim.offsetX(), ImprovedAim.offsetY())*0.1)) return false;
+        if (SceneInspector.surface(hit, origin, dir, out)) {
+            work.get().pane = SceneInspector.selectedPane();
+            return true;
+        }
         // Grid walls lie near integral X or Y. Only constrain a spread sample on vertical surfaces.
         if (Math.abs(hit.z()-Math.rint(hit.z()))>.02 && (ImprovedAim.offsetX()!=0 || ImprovedAim.offsetY()!=0)) {
             double ex=Math.abs(hit.x()-Math.rint(hit.x())), ey=Math.abs(hit.y()-Math.rint(hit.y()));
@@ -58,6 +60,7 @@ public final class ImpactView {
 
     static Vector3f point(IsoPlayer p) {
         Work w = work.get();
+        w.pane = null;
         if (!Pointer.ballisticsRay(p.getZ(), w.origin, w.direction, w.floor)) return null;
         var c = p.getBallisticsController();
         if (c != null && c.getNumberOfCameraTargets()>0) {
@@ -72,13 +75,19 @@ public final class ImpactView {
         return w.floor;
     }
 
-    private record Shot(IsoPlayer player, Vector3f end, boolean surface) {}
+    private record Shot(IsoPlayer player, Vector3f end, boolean surface, WindowSurface.Pane pane) {}
     private static volatile Shot last;
     static void capture(IsoPlayer p) {
         Work w=work.get();
         w.picked=false;
         var v = point(p);
-        last = v == null ? null : new Shot(p,new Vector3f(v.x,v.z,v.y/H),v==w.floor && (w.picked || (Math.abs(v.y/H-Math.rint(v.y/H))<.002 && p.getCell().getGridSquare((int)Math.floor(v.x),(int)Math.floor(v.z),Math.round(v.y/H))!=null)));
+        if (v == null) {
+            last = null;
+            return;
+        }
+        boolean surface = v == w.floor && (w.picked || (Math.abs(v.y/H - Math.rint(v.y/H)) < .002
+                && p.getCell().getGridSquare((int)Math.floor(v.x), (int)Math.floor(v.z), Math.round(v.y/H)) != null));
+        last = new Shot(p, new Vector3f(v.x, v.z, v.y/H), surface, w.pane);
     }
     public static void direct(Object controller,zombie.iso.Vector3 start,zombie.iso.Vector3 dir) {
         var p=IsoPlayer.getInstance();
@@ -177,6 +186,11 @@ public final class ImpactView {
         if(end==null) return null;
         var m=last.player.getBallisticsController().getMuzzlePosition();
         Vector3f hit=PickTargets.impact(square,new Vector3f(m.x,m.z*H,m.y),new Vector3f(end.x,end.z*H,end.y));
+        // Keep the pane at a shared edge, but preserve an earlier surface in the same square.
+        if (last.pane != null && last.pane.window().getSquare() == square
+                && end == last.end && (hit == null || hit.distanceSquared(end) <= 0.0025f)) {
+            return end;
+        }
         if(hit==null && last.surface && end==last.end && Math.abs(end.x-square.getX()-.5)<.55
                 && Math.abs(end.y-square.getY()-.5)<.55 && Math.abs(end.z-square.getZ()-.5)<.55) hit=end;
         return hit;

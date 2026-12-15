@@ -235,10 +235,13 @@ public final class Interior {
                     walls.set(i,new Fading(f.wall(),f.amount(),f.startArc(),f.endArc(),false,f.window(),true));
             }
             long costSelection = System.nanoTime();
+            var blackRooms = roomShades.stream().filter(shade -> shade.ratio() <= 0.001f)
+                    .map(NativeRooms.Shade::rect).toList();
             var openings =
                     occupiedRoom.isEmpty() && outdoor == null
                             ? new OpeningFade.Capture(List.of(), Map.of())
-                            : OpeningFade.capture(player, outdoor == null ? targets : upper, sight, outdoor, blocked);
+                            : OpeningFade.capture(player, outdoor == null ? targets : upper, sight, outdoor,
+                                    blocked, blackRooms);
             openings = ObjectFade.capture(openings, IsoWorld.instance.getCell(), player, floor, System.nanoTime());
             long costOpenings = System.nanoTime();
             if (occupiedRoom.isEmpty() && outdoor == null) {
@@ -354,6 +357,20 @@ public final class Interior {
                     && y >= r.y() - edge
                     && x2 <= r.x() + r.width() + edge
                     && y2 <= r.y() + r.height() + edge) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Called directly by PickPatch after ZombieBuddy inlines it into viewpoint.interact.MouseTargets. */
+    public static boolean blackRoom(SceneData scene, int x, int y, int floor) {
+        OcclusionSnapshot state = scene == null ? latest : snapshots.get(scene);
+        if (state == null || floor != state.floor()) {
+            return false;
+        }
+        for (var shade : state.roomShades()) {
+            if (shade.ratio() <= 0.001f && shade.rect().contains(x, y)) {
                 return true;
             }
         }

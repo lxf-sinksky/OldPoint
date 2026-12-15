@@ -13,7 +13,7 @@ import zombie.iso.Vector2;
 @Exposer.LuaClass(name = "OldPointBridge")
 public final class Bridge {
     static {
-        System.out.println("[OldPoint] loaded build 0.6.165: Viewpoint 0.1.7, game 42.22");
+        System.out.println("[OldPoint] loaded build 0.6.167: Viewpoint 0.1.7.1, game 42.23");
     }
 
     private Bridge() {}
@@ -147,6 +147,10 @@ public final class Bridge {
 
     public static void setHideUnenteredRooms(boolean enabled) {
         NativeRooms.hideUnentered = enabled;
+    }
+
+    public static void setHiddenWallOpacity(double percent) {
+        OcclusionRendering.setHiddenWallOpacity(percent);
     }
 
     public static void setStairView(boolean enabled) {
@@ -321,6 +325,14 @@ public final class Bridge {
         ImprovedAim.draw();
     }
 
+    public static void drawScenePick() {
+        SceneInspector.draw(true);
+    }
+
+    public static void updateScenePick(boolean debug) {
+        SceneInspector.draw(debug);
+    }
+
     public static void drawVehicleArea() {
         VehicleArea.draw();
     }
@@ -425,7 +437,10 @@ public final class Bridge {
     }
 
     public static boolean captureCamera(Object value, Object character) {
-        return CameraCapture.capture((Frame) value, character);
+        Frame frame = (Frame) value;
+        boolean overhead = CameraCapture.capture(frame, character);
+        CameraBlend.capture(frame, character, overhead);
+        return overhead;
     }
 
     public static void beginDrawing(Object drawer) {

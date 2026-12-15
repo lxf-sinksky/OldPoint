@@ -4,6 +4,8 @@ Different rendering representations of one object share opacity and progression.
 
 ## Behavior
 
+Fully black rooms suppress furniture and loose items before normal opacity rules. Rigid models use the captured square. Sprite and pack shaders check the object root and visible surface. The attachment scan includes black rooms even when a wall stays intact. Paintings, newspaper clippings and notices receive separate hidden bindings so overlays do not hide their supporting wall. Visibility changes invalidate the attachment cache.
+
 The same `IsoObject`'s body, overlay, attached parts, model-pack and sprite fallback representations, and standalone rigid-model submeshes consume one opacity advanced at capture time. More models or draws do not accelerate the transition, and standalone models do not recompute their own targets during drawing.
 
 | Free-camera occlusion | Target opacity |
@@ -37,6 +39,8 @@ Wall contours still switch directly and structural roof/upper-floor culling rema
 同一物体的不同绘制表示共享透明度与推进速度。当前使用像素消隐，不使用整物体透明混合通道。
 
 ## 当前行为
+
+全黑房间内的家具与散落物品按所属格和表面位置隐藏，保留结构墙面和地板。即使墙面没有被切开，挂画、报纸和告示也会单独隐藏。房间可见性变化时重新计算墙饰。
 
 同一个 `IsoObject` 的主体、overlay、attached parts、模型包和贴图回退表示，以及独立刚体模型子网格，读取一份捕获时推进的对象透明度。模型数量和绘制次数不会加快变化速度。独立模型不再在绘制时重新计算一套目标。
 

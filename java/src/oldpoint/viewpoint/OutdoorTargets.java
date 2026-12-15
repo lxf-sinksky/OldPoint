@@ -2,7 +2,6 @@ package oldpoint.viewpoint;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.joml.Vector3f;
 import zombie.characters.IsoPlayer;
 import zombie.iso.IsoCell;
 import zombie.iso.IsoGridSquare;
@@ -14,17 +13,10 @@ final class OutdoorTargets {
     static final int NATIVE_RANGE = 4;
     /** Peek a View's wall cutaway range. */
     private static final int RANGE = 10;
-    /** Aim points further than this from the player are ignored. */
-    private static final int MOST_RANGE = 20;
     /** Peek a View: the camera-side band narrows to 0.9 of the range across its iso diamond. */
     private static final float BAND_WIDTH = 0.64f;
-    /** While aiming, seen tiles this close to the aimed-at ground point are kept clear too. */
-    private static final int AIM_RADIUS = 3;
     /** Keep the wall scan affordable: at most this many extra targets. */
     private static final int MOST_EXTRA = 64;
-
-    private static final ThreadLocal<Vector3f[]> aimRay =
-            ThreadLocal.withInitial(() -> new Vector3f[] {new Vector3f(), new Vector3f(), new Vector3f()});
 
     private OutdoorTargets() {}
 
@@ -52,9 +44,6 @@ final class OutdoorTargets {
         }
         int nativeCount = targets.size();
         addRange(targets, cell, eye, player, cx, cy);
-        if (player.isAiming()) {
-            addAim(targets, cell, eye, player);
-        }
         if (targets.size() - nativeCount > MOST_EXTRA) {
             // Keep the nearest extra targets; the native set always stays.
             var extra = new ArrayList<>(targets.subList(nativeCount, targets.size()));
@@ -95,35 +84,8 @@ final class OutdoorTargets {
                     continue;
                 }
                 var square = cell.getGridSquare(x, y, eye.floor());
-                if (square != null && square.isCouldSee(index) && nearWall(cell, square)) {
-                    targets.add(CutawayGeometry.Target.tile(x, y));
-                }
-            }
-        }
-    }
-
-    /** Aiming down a street or alley keeps the walls in front of the aimed-at spot out of the way. */
-    private static void addAim(ArrayList<CutawayGeometry.Target> targets, IsoCell cell, Layout.Sight eye,
-            IsoPlayer player) {
-        var ray = aimRay.get();
-        if (!Pointer.ballisticsRay(eye.floor(), ray[0], ray[1], ray[2])) {
-            return;
-        }
-        float ax = ray[2].x, ay = ray[2].z;
-        float fromX = ax - player.getX(), fromY = ay - player.getY();
-        if (fromX * fromX + fromY * fromY > MOST_RANGE * MOST_RANGE) {
-            return;
-        }
-        int index = player.getIndex();
-        int x0 = (int) Math.floor(ax), y0 = (int) Math.floor(ay);
-        for (int y = y0 - AIM_RADIUS; y <= y0 + AIM_RADIUS; y++) {
-            for (int x = x0 - AIM_RADIUS; x <= x0 + AIM_RADIUS; x++) {
-                float dx = x + 0.5f - ax, dy = y + 0.5f - ay;
-                if (dx * dx + dy * dy > AIM_RADIUS * AIM_RADIUS) {
-                    continue;
-                }
-                var square = cell.getGridSquare(x, y, eye.floor());
-                if (square != null && square.isCouldSee(index)) {
+                if (square != null && square.getBuilding() == null && square.isCouldSee(index)
+                        && nearWall(cell, square)) {
                     targets.add(CutawayGeometry.Target.tile(x, y));
                 }
             }

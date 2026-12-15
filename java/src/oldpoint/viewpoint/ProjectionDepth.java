@@ -66,6 +66,21 @@ public final class ProjectionDepth {
         return (float) Math.max(FAR, Math.min(MAX_FAR, wanted));
     }
 
+    // VP restores its captured projection before each draw, even when drawing the same frame again.
+    static void blendNear(SceneData scene, float desired) {
+        Depth depth = overheadScenes.get(scene);
+        if (depth == null) {
+            return;
+        }
+        float near = Math.max(0.05f, Math.min(NEAR, desired));
+        if (near != depth.near()) {
+            overheadScenes.put(scene, new Depth(near, depth.far()));
+        }
+        if (near != NEAR) {
+            depthRange(scene.projection, near, depth.far());
+        }
+    }
+
     private static Float near(FrameContext frame) {
         Depth depth = frame == null ? null : overheadScenes.get(frame.scene);
         return depth == null ? null : depth.near();

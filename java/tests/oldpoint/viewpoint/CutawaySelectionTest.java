@@ -187,10 +187,25 @@ public final class CutawaySelectionTest {
         building.rooms.add(room);
         IsoWorld.instance.metaGrid.buildings.add(building);
         outdoor = OutdoorCutaway.capture(player, NORTH);
-        check("building uses nearby protected space", outdoor.buildings().contains(building));
+        check("nearby space alone does not remove a distant roof", !outdoor.buildings().contains(building));
+        player.aiming = true;
+        var inside = square(0, -6);
+        inside.visible = true;
+        inside.building = new IsoBuilding();
+        inside.northWall = new Object();
+        inside.props.flags.add("WallN");
+        check("aim does not protect distant indoor tiles",
+                OutdoorTargets.capture(player, NORTH).stream().noneMatch(t -> t.x() == 0.5f && t.y() == -5.5f));
+        player.aiming = false;
         square(2, 0).visible = false;
         OutdoorCutaway.clear();
         check("building not hidden by unseen space", OutdoorCutaway.capture(player, NORTH).buildings().isEmpty());
+        building.x = 0;
+        room.rects.clear();
+        room.rects.add(new RoomDef.RoomRect(0, -2, 1, 2));
+        OutdoorCutaway.clear();
+        check("roof still cut when it obscures the player",
+                OutdoorCutaway.capture(player, NORTH).buildings().contains(building));
 
         player = reset();
         player.square = square(0, 0);

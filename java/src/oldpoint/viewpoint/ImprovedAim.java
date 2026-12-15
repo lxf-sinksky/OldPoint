@@ -51,7 +51,7 @@ public final class ImprovedAim {
     private static final ThreadLocal<zombie.iso.Vector2> screenPoint =
             ThreadLocal.withInitial(zombie.iso.Vector2::new);
 
-    private static boolean cursor(zombie.iso.Vector2 point) {
+    static boolean cursor(zombie.iso.Vector2 point) {
         if (GamepadAim.bound(IsoPlayer.getInstance())) {
             return Pointer.gamepadCursor(point);
         }
@@ -129,6 +129,7 @@ public final class ImprovedAim {
             return;
         }
         int x = Math.round(point.x), y = Math.round(point.y);
+        SceneInspector.request(x, y);
         if (now - pickedAt < 50_000_000L) {
             return;
         }

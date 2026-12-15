@@ -12,6 +12,12 @@ final class OcclusionRendering {
 
     private OcclusionRendering() {}
 
+    private static volatile float hiddenWallOpacity = 0.2f;
+
+    static void setHiddenWallOpacity(double percent) {
+        hiddenWallOpacity = Double.isFinite(percent) ? (float) (Math.max(0, Math.min(50, percent)) / 100) : 0.2f;
+    }
+
     static void begin(OcclusionSnapshot snapshot) {
         drawing.set(snapshot);
     }
@@ -62,6 +68,9 @@ final class OcclusionRendering {
         boolean enabled = s != null && CameraDrawing.drawTopDown() && !shadow;
         if (p.has("uOPInterior")) {
             p.setInt("uOPInterior", enabled ? 1 : 0);
+        }
+        if (p.has("uOPHiddenWallOpacity")) {
+            p.set("uOPHiddenWallOpacity", hiddenWallOpacity);
         }
         if (p.has("uOPRoundedWalls")) {
             p.setInt("uOPRoundedWalls", enabled ? 1 : 0);
