@@ -87,8 +87,10 @@ final class GamepadAim {
         if (zombie.input.JoypadManager.instance.isRBPressed(id)) {
             return true;
         }
-        // A directional stick alone only selects a point on the nearby ring.
-        return precision.getJoypadAxis2d() == null && precision.isDown(id);
+        // A directional stick alone only selects a point on the nearby ring. Like vanilla
+        // IsoGameCharacter.getAimingMode, precision aim frees the cursor only with a ranged weapon; with the
+        // default binding it is a light right-trigger pull, which every melee attack passes through.
+        return precision.getJoypadAxis2d() == null && precision.isDown(id) && player.isRangedWeaponEquipped();
     }
 
     static synchronized boolean cursor(IsoPlayer p, int width, int height, Vector2 out, boolean visual) {
@@ -135,19 +137,9 @@ final class GamepadAim {
             nextSearch = 0;
             waitForRelease = false;
             r3Held = r3;
-            if (!Float.isFinite(length)) {
-                return false;
-            }
-            if (length <= 0.15f) {
-                if (!visual || !Pointer.project(p.getX() + NEAR_DISTANCE * p.getForwardDirectionX(),
-                        p.getY() + NEAR_DISTANCE * p.getForwardDirectionY(), Pointer.groundHeight(p.getZ()), point, 0)) {
-                    return false;
-                }
-                out.set(point[0], point[1]);
-                return true;
-            }
-            return nearCursor(p.getX(), p.getY(), p.getZ(), x / length, y / length, point, out);
+            return nearAim(p, x, y, length, visual, out);
         }
+        float stickX = x, stickY = y;
         if (allowLock && r3 && !r3Held) {
             acquire(p, time, width, height);
         }
@@ -182,6 +174,14 @@ final class GamepadAim {
         // Pan from the persistent virtual mouse, not the instantaneous stick deflection.
         panX = (2f * out.x / width) - 1f;
         panY = (2f * out.y / height) - 1f;
+        if (!p.isRangedWeaponEquipped()) {
+            // Vanilla keeps the melee and unarmed reticle at a fixed short distance (AimingMode
+            // fixedAtMinDistance); the look button only pans the camera. Pan from the virtual mouse above,
+            // but keep the cursor beside the player.
+            locked = null;
+            nextSearch = 0;
+            return nearAim(p, stickX, stickY, length, visual, out);
+        }
         float span = (float) Math.hypot(out.x - cx, out.y - cy);
         if (span > 0.001f) {
             x = (out.x - cx) / span;
@@ -243,6 +243,22 @@ final class GamepadAim {
                 p.getY() + dy * FAR_DISTANCE / length, Pointer.groundHeight(p.getZ()), point, 0)) return false;
         cursor.set(point[0], point[1]);
         return true;
+    }
+
+    /** The short-range cursor: along the stick, or along the player's facing while the stick rests. */
+    private boolean nearAim(IsoPlayer p, float x, float y, float length, boolean visual, Vector2 out) {
+        if (!Float.isFinite(length)) {
+            return false;
+        }
+        if (length <= 0.15f) {
+            if (!visual || !Pointer.project(p.getX() + NEAR_DISTANCE * p.getForwardDirectionX(),
+                    p.getY() + NEAR_DISTANCE * p.getForwardDirectionY(), Pointer.groundHeight(p.getZ()), point, 0)) {
+                return false;
+            }
+            out.set(point[0], point[1]);
+            return true;
+        }
+        return nearCursor(p.getX(), p.getY(), p.getZ(), x / length, y / length, point, out);
     }
 
     static boolean nearCursor(float px, float py, float floor, float stickX, float stickY, float[] screen, Vector2 out) {
