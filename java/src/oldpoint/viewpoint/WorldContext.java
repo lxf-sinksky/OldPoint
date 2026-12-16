@@ -1,6 +1,7 @@
 package oldpoint.viewpoint;
 
 import me.zed_0xff.zombie_buddy.Patch;
+import viewpoint.interact.MouseTargets;
 import zombie.characters.IsoPlayer;
 import zombie.core.SpriteRenderer;
 import zombie.input.Mouse;
@@ -55,6 +56,9 @@ public final class WorldContext {
         }
         pressed = PickTargets.resolve(null);
         if (pressed == null) {
+            pressed = drawnTarget();
+        }
+        if (pressed == null) {
             var square = groundSquare();
             if (square != null && square.isSeen(0)) {
                 pressed = square.getFloor();
@@ -68,6 +72,21 @@ public final class WorldContext {
         pressedCell = IsoWorld.instance.getCell();
         pressedAt = System.nanoTime();
         refreshPick();
+    }
+
+    /**
+     * Viewpoint's depth pick: the object, or the floor of the square, actually drawn under the cursor. It finds
+     * model-drawn containers and corpses out of reach that PickTargets.resolve(null) does not. The ground plane
+     * meets the ray well behind any tall object under the tilted camera, so it is only the last fallback.
+     */
+    private static IsoObject drawnTarget() {
+        if (!MouseTargets.on()) {
+            return null;
+        }
+        IsoObjectPicker.ClickObject drawn = MouseTargets.contextPick(Mouse.getXA(), Mouse.getYA());
+        IsoObject tile = drawn == null ? null : drawn.tile;
+        IsoGridSquare square = tile == null ? null : tile.getSquare();
+        return square != null && square.isSeen(0) ? tile : null;
     }
 
     public static boolean fresh() {
