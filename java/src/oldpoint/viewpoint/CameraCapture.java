@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import viewpoint.core.Frame;
 import viewpoint.core.View;
+import viewpoint.input.HeadLook;
 import zombie.characters.IsoGameCharacter;
 import zombie.core.Core;
 
@@ -98,7 +99,7 @@ final class CameraCapture {
         frame.cameraShot.on = true;
         frame.cameraShot.seated = player.getVehicle() != null;
         frame.cameraShot.fovY = Layout.FOV;
-        frame.cameraShot.handYaw = player.getDirectionAngleRadians();
+        frame.cameraShot.handYaw = handYaw(player);
         frame.cameraShot.handPitch = 0;
         View.cameraX = state.offsetX;
         View.cameraY = state.offsetZ;
@@ -127,6 +128,19 @@ final class CameraCapture {
         }
         CameraController.syncCursor();
         return Rc2OrbitInterpolation.capture(true, frame);
+    }
+
+    /**
+     * The flashlight spot follows handYaw. Like Viewpoint's third person (Controls.handYaw), use the drawn head facing
+     * unless aiming or attacking, so the beam turns with the model instead of jumping to the new movement direction.
+     */
+    private static float handYaw(IsoGameCharacter player) {
+        float yaw = player.getDirectionAngleRadians();
+        if (player.getVehicle() != null || player.isAiming() || player.isPerformingAttackAnimation()
+                || !player.hasActiveModel()) {
+            return yaw;
+        }
+        return HeadLook.drawnYaw(player.getAnimationPlayer(), yaw);
     }
 
     /** Read the latest published snapshot without advancing camera rotation or touching frame state. */

@@ -45,7 +45,14 @@ public class IsoGameCharacter {
     public float getZ() { return z; }
     public Object getVehicle() { return vehicle; }
     public float getDirectionAngleRadians() { return yaw; }
+    public boolean isAiming() { return false; }
+    public boolean isPerformingAttackAnimation() { return false; }
+    public boolean hasActiveModel() { return false; }
+    public Object getAnimationPlayer() { return null; }
 }
+''',
+    'viewpoint/input/HeadLook.java': '''package viewpoint.input;
+public final class HeadLook { public static float drawnYaw(Object player, float yaw) { return yaw; } }
 ''',
     'zombie/characters/IsoPlayer.java': '''package zombie.characters;
 public final class IsoPlayer extends IsoGameCharacter {
