@@ -73,10 +73,14 @@ public final class ProjectionDepthTest {
                 Layout.FOV, 1.2247449f, 0.5f, matrices, camera);
         UpscaleFrame input = ProjectionDepth.upscale(context, nativeInput);
         close(input.near(), 2.0f, 0);
+        // The upscaler depth is written with the overhead far plane, not Viewpoint's fixed 400.
+        UpscaleFrame otherFar = ProjectionDepth.upscale(context, new UpscaleFrame(0.2f, -0.1f, 2560, 1440, true, 16,
+                0.05f, 123.0f, Layout.FOV, 1.2247449f, 0.5f, matrices, camera));
+        close(otherFar.far(), captured.perspectiveFar(), 0.02f);
         if (input.matrices() != matrices || input.camera() != camera || input.reset() != nativeInput.reset()
                 || input.fovY() != nativeInput.fovY() || input.jitterX() != nativeInput.jitterX()
                 || input.sharpness() != nativeInput.sharpness()) {
-            throw new AssertionError("Upscaler metadata changed beyond near plane");
+            throw new AssertionError("Upscaler metadata changed beyond near and far planes");
         }
         iris(context);
         ProjectionDepth.capture(frame, false);
@@ -90,7 +94,7 @@ public final class ProjectionDepthTest {
         if (ProjectionDepth.upscale(normal, nativeInput) != nativeInput) {
             throw new AssertionError("Independent normal scene affected");
         }
-        System.out.println("PASS: upscaler near, reused/independent normal scene isolation and Iris projection/history inputs");
+        System.out.println("PASS: upscaler near and far, reused/independent normal scene isolation and Iris projection/history inputs");
         inline("CameraPatch", "viewpoint.render.FrameContext", "camera");
         inline("PackPatch", "viewpoint.render.PackStages", "uniforms");
         inline("IrisProjectionPatch", "viewpoint.render.IrisUniforms", "matrices");

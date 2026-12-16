@@ -162,11 +162,13 @@ public final class ProjectionDepth {
 
     public static UpscaleFrame upscale(FrameContext frame, UpscaleFrame original) {
         Float near = near(frame);
-        if (near == null || original == null) {
+        Float far = far(frame);
+        if (near == null || far == null || original == null) {
             return original;
         }
+        // The upscaler depth input is written with uCamera's overhead near and far, so describe the same range.
         return new UpscaleFrame(original.jitterX(), original.jitterY(), original.motionScaleX(),
-                original.motionScaleY(), original.reset(), original.frameMs(), near, original.far(),
+                original.motionScaleY(), original.reset(), original.frameMs(), near, far,
                 original.fovY(), original.metresPerUnit(), original.sharpness(),
                 original.matrices(), original.camera());
     }
