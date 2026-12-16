@@ -112,7 +112,12 @@ final class NativeRooms {
             for (var def : buildings) {
                 if (def == null) continue;
                 for (var room : def.getRooms()) {
-                    if (room.level == z && keys.contains(new Key(def.getCellX(), def.getCellY(), room.metaId))) entered.add(room);
+                    if (room.level != z) continue;
+                    // Vanilla marks a room explored once the player sees one of its squares (checkRoomSeen) and keeps
+                    // the flag in the save, so rooms seen before a reload stay revealed.
+                    if (room.explored || keys.contains(new Key(def.getCellX(), def.getCellY(), room.metaId))) {
+                        entered.add(room);
+                    }
                 }
                 reveal(player, def, z, entered);
             }
