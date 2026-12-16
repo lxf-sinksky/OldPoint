@@ -17,7 +17,7 @@ OldPoint extends Viewpoint with an overhead camera, aiming and interaction adapt
 | `ControllerLootNavigation`, `BackpackPanel`, `OldPoint_ControllerBackpack.lua` | Controller navigation across loot and backpack panels, with Lua inventory actions. |
 | `StairView` | Tracks the viewed landing and floor during stair climbing; occlusion and vision consume that state. |
 | `SearchShade`, `OldPoint_Forage.lua` | Capture search-mode settings from Lua and supply the overhead search effect to rendering. |
-| `OverheadCompat`, `OldPoint_Furniture.lua`, `BloodFxCompat`, `VehicleArea` | Furniture cursor, add-on aiming compatibility, Blood FX ray and floor-blood centre adaptation, and vehicle-use area outlines. |
+| `OverheadCompat`, `OldPoint_Furniture.lua`, `BloodFxCompat`, `NearVegetationCompat`, `VehicleArea` | Furniture cursor, add-on aiming compatibility, Blood FX ray and floor-blood centre adaptation, Near Vegetation falling-leaf centre, and vehicle-use area outlines. |
 | `VisionSystem`, `VisionShade`, `VisionFade`, `ZombieVisibility` | Vision capture, out-of-view shading, fading, and visibility. |
 | `Interior`, `NativeRooms`, `NativeCutaway`, `OutdoorTargets`, `OutdoorCutaway`, `RoomWallOcclusion` | Coordinate capture and select indoor/outdoor spaces and candidate walls. |
 | `CutawayProjection`, `WallTopology`, `WallContour` | Continuous projection, physical wall adjacency, and endpoint contours. |
@@ -79,7 +79,7 @@ OldPoint 为 Viewpoint 增加俯视相机、瞄准与交互适配，以及建筑
 | ControllerLootNavigation / BackpackPanel / OldPoint_ControllerBackpack.lua | 手柄操作拾取和背包面板，Lua 执行物品栏动作 |
 | StairView | 跟踪楼梯上层落脚点和可见楼层，供遮挡和视野系统读取 |
 | SearchShade / OldPoint_Forage.lua | 从 Lua 取得搜索模式参数，供俯视搜索效果渲染使用 |
-| OverheadCompat / OldPoint_Furniture.lua / BloodFxCompat / VehicleArea | 家具光标、附加模组瞄准、Blood FX 射线与地面血迹中心、车辆可交互区域适配 |
+| OverheadCompat / OldPoint_Furniture.lua / BloodFxCompat / NearVegetationCompat / VehicleArea | 家具光标、附加模组瞄准、Blood FX 射线与地面血迹中心、Near Vegetation 落叶中心、车辆可交互区域适配 |
 | VisionSystem / VisionShade / VisionFade / ZombieVisibility | 游戏视野取样、视野外着色与可见性相关的淡化和表现 |
 | Interior | 编排遮挡捕获，按 SceneData 保存结果，提供 CPU 遮挡查询 |
 | NativeRooms / NativeCutaway | 从游戏房间和原版可见性状态选取目标空间 |
