@@ -518,6 +518,20 @@ public final class Bridge {
         }
     }
 
+    // Vanilla Zoom In / Zoom Out keys reach doZoomScroll through this method. Mark it so ZoomPatch applies them.
+    @Patch(className = "zombie.ui.UIManager", methodName = "handleZoomKeys", strictMatch = true)
+    public static final class ZoomKeysPatch {
+        @Patch.OnEnter
+        public static void enter() {
+            Zoom.zoomKeys(true);
+        }
+
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit() {
+            Zoom.zoomKeys(false);
+        }
+    }
+
     @Patch(className = "zombie.ui.UIManager", methodName = "update", strictMatch = true)
     public static final class WheelInputDispatchPatch {
         @Patch.OnEnter
