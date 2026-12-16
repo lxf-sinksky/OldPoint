@@ -22,7 +22,7 @@ public final class TreeCards {
           int index=2*(cell.y*size.x+cell.x);
           vec4 pair=texelFetch(uOPData,uOPTreeOffset+index/4);
           if (model>=0 && int(pair[index%4+1])!=model+1) return 0.0;
-          return smoothstep(0.0,1.0,pair[index%4]);
+          return pair[index%4];
         }
         """;
 

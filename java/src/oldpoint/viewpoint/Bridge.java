@@ -145,6 +145,10 @@ public final class Bridge {
         TreeClearing.configure(enabled, radius);
     }
 
+    public static void setTreeTransparency(double percent) {
+        TreeClearing.configureTransparency(percent);
+    }
+
     public static void setHideUnenteredRooms(boolean enabled) {
         NativeRooms.hideUnentered = enabled;
     }

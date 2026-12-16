@@ -131,6 +131,10 @@ local treeClearingRadius = options:addSlider(
     0, 36, 1, 10,
     textOrFallback("UI_OldPoint_TreeClearingHelp", "Show folded trees and 3D trees as outlines within the same circle, centred one radius toward the camera. Radius 0 disables the effect.")
 )
+local treeTransparency = options:addSlider(
+    "treeTransparency", getText("UI_OldPoint_TreeTransparency"), 10, 100, 1, 100,
+    getText("UI_OldPoint_TreeTransparencyHelp")
+)
 
 local hideUnenteredRooms = options:addTickBox("hideUnenteredRooms", getText("UI_OldPoint_HideUnenteredRooms"), false,
     getText("UI_OldPoint_HideUnenteredRoomsHelp"))
@@ -183,7 +187,7 @@ local mirrorOptions = {
     enteringDriver, leavingDriver, aimingCamera, releasedCamera, playerOutline,
     aimingSystem, visionRange, visionIndicator, visionShade, visionShadeStrength, minimumDistance, maximumDistance,
     steppedZoom, zoomStepSize, padGain, padAssist, padHead, padLock, lockGain,
-    memoryPolicy, hiddenWallOpacity, treeClearing, treeClearingRadius, stairView, hideUnenteredRooms
+    memoryPolicy, hiddenWallOpacity, treeClearing, treeClearingRadius, treeTransparency, stairView, hideUnenteredRooms
 }
 local mirrorReady = false
 local minimumMigrationDone = false
@@ -196,7 +200,7 @@ local menuLayout = {
         {"GroupTilt", tiltEnabled, tiltFocus, tiltBand, tiltCurve, tiltFollow}},
     {"SettingsVisual",
         {"GroupVision", visionRange, visionIndicator, visionShade, visionShadeStrength},
-        {"GroupCutaway", playerOutline, hiddenWallOpacity, treeClearing, treeClearingRadius, stairView, hideUnenteredRooms}},
+        {"GroupCutaway", playerOutline, hiddenWallOpacity, treeClearing, treeClearingRadius, treeTransparency, stairView, hideUnenteredRooms}},
     {"GroupFeatures",
         {"GroupAimSystem", aimingSystem},
         {"GroupLoot", itemMenu},
@@ -261,6 +265,7 @@ local function registerMirror()
             OldPointBridge.settingsShownWhen(option.id, visionRange.id, 1)
         end
         OldPointBridge.settingsShownWhen(treeClearingRadius.id, treeClearing.id, 1)
+        OldPointBridge.settingsShownWhen(treeTransparency.id, treeClearing.id, 1)
         OldPointBridge.settingsShownWhen(padHead.id, padAssist.id, 1)
         OldPointBridge.settingsShownWhen(lockGain.id, padLock.id, 1)
         OldPointBridge.settingsShownWhen("controllerBackpack", "viewpointItemMenu", 1)
@@ -402,6 +407,11 @@ local function applyOptions()
         local radius = math.max(0, math.min(36, tonumber(treeClearingRadius:getValue()) or 10))
         treeClearingRadius:setValue(radius)
         OldPointBridge.setTreeClearing(treeClearing:getValue() == true and radius > 0, radius)
+    end
+    if OldPointBridge and OldPointBridge.setTreeTransparency then
+        local transparency = math.max(10, math.min(100, tonumber(treeTransparency:getValue()) or 100))
+        treeTransparency:setValue(transparency)
+        OldPointBridge.setTreeTransparency(transparency)
     end
     if OldPointBridge and OldPointBridge.setHiddenWallOpacity then
         local opacity = math.max(0, math.min(50, tonumber(hiddenWallOpacity:getValue()) or 20))
