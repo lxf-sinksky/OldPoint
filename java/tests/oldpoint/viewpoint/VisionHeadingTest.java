@@ -419,7 +419,25 @@ public final class VisionHeadingTest {
                     throw new AssertionError("Melee precision aim left the near ring");
                 }
             }
+            // The look button with an R3 press pans the camera but neither locks a zombie nor frees the melee cursor.
+            heldAxis = null;
+            nativeLookHeld = true;
+            GamepadAim.allowLock = true;
+            for (int tick = 0; tick < 400; tick++) {
+                time += 10_000_000L;
+                if (!aim.resolveStick(player, 1920, 1080, cursor, true, 1, 0, tick % 2 == 0, time)) {
+                    throw new AssertionError("No melee look cursor");
+                }
+            }
+            if (field(GamepadAim.class, "manual").get(aim) != null) {
+                throw new AssertionError("R3 locked a target with a melee weapon");
+            }
+            if (!Pointer.ground(player.getZ(), cursor.x, cursor.y, cursor)
+                    || Math.abs(Math.hypot(cursor.x - player.getX(), cursor.y - player.getY()) - 1.5) > 0.002) {
+                throw new AssertionError("Melee look button left the near ring");
+            }
         } finally {
+            GamepadAim.allowLock = false;
             player.melee = false;
             binding.set(precision, savedBinding);
             heldAxis = null;

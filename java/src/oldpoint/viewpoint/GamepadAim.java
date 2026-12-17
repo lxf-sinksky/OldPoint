@@ -47,7 +47,7 @@ final class GamepadAim {
 
     static synchronized IsoZombie targetFor(IsoPlayer player) {
         if (player == null || player != local.owner || !bound(player) || !CameraController.topDownActive()
-                || !distanceAimHeld(player) || local.waitForRelease) {
+                || !distanceAimHeld(player) || local.waitForRelease || !player.isRangedWeaponEquipped()) {
             return null;
         }
         IsoZombie target = allowLock && local.manual != null ? local.manual : assist ? local.locked : null;
@@ -140,7 +140,11 @@ final class GamepadAim {
             return nearAim(p, x, y, length, visual, out);
         }
         float stickX = x, stickY = y;
-        if (allowLock && r3 && !r3Held) {
+        boolean ranged = p.isRangedWeaponEquipped();
+        if (!ranged) {
+            // R3 lock-on is a far-reticle feature; the melee and unarmed cursor stays beside the player.
+            manual = null;
+        } else if (allowLock && r3 && !r3Held) {
             acquire(p, time, width, height);
         }
         r3Held = r3;
@@ -174,7 +178,7 @@ final class GamepadAim {
         // Pan from the persistent virtual mouse, not the instantaneous stick deflection.
         panX = (2f * out.x / width) - 1f;
         panY = (2f * out.y / height) - 1f;
-        if (!p.isRangedWeaponEquipped()) {
+        if (!ranged) {
             // Vanilla keeps the melee and unarmed reticle at a fixed short distance (AimingMode
             // fixedAtMinDistance); the look button only pans the camera. Pan from the virtual mouse above,
             // but keep the cursor beside the player.
