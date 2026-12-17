@@ -153,6 +153,15 @@ public final class Bridge {
         NativeRooms.hideUnentered = enabled;
     }
 
+    /** Rooms "Hide unvisited rooms" has revealed, for OldPoint_SeenRooms.lua to keep in the save. */
+    public static String seenRooms() {
+        return NativeRooms.remembered();
+    }
+
+    public static void loadSeenRooms(String saved) {
+        NativeRooms.remember(saved);
+    }
+
     public static void setHiddenWallOpacity(double percent) {
         OcclusionRendering.setHiddenWallOpacity(percent);
     }

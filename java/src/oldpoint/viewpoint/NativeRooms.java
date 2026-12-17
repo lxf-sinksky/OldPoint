@@ -36,6 +36,8 @@ final class NativeRooms {
     static volatile boolean hideUnentered;
     private static final java.util.WeakHashMap<IsoPlayer, java.util.Set<RoomDef>> visits = new java.util.WeakHashMap<>();
     private static long lastLog;
+    /** Rooms revealed in this save, as "cellX:cellY:metaId". Lua stores them in the player's mod data on save. */
+    private static final java.util.Set<String> remembered = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static long nextSight;
     private static java.lang.ref.WeakReference<IsoPlayer> sightPlayer = new java.lang.ref.WeakReference<>(null);
@@ -113,13 +115,19 @@ final class NativeRooms {
                 if (def == null) continue;
                 for (var room : def.getRooms()) {
                     if (room.level != z) continue;
-                    // Vanilla marks a room explored once the player sees one of its squares (checkRoomSeen) and keeps
-                    // the flag in the save, so rooms seen before a reload stay revealed.
-                    if (room.explored || keys.contains(new Key(def.getCellX(), def.getCellY(), room.metaId))) {
+                    // Not vanilla RoomDef.explored: world generation also sets it for whole looted, burnt, stash and
+                    // basement buildings the player has never seen.
+                    if (keys.contains(new Key(def.getCellX(), def.getCellY(), room.metaId))
+                            || remembered.contains(memoryKey(def, room))) {
                         entered.add(room);
                     }
                 }
                 reveal(player, def, z, entered);
+                for (var room : def.getRooms()) {
+                    if (room.level == z && entered.contains(room)) {
+                        remembered.add(memoryKey(def, room));
+                    }
+                }
             }
         }
         var result = new ArrayList<Shade>();
@@ -141,6 +149,28 @@ final class NativeRooms {
                     + " hidden=" + count + " rectangles=" + result.size());
         }
         return List.copyOf(result);
+    }
+
+    private static String memoryKey(zombie.iso.BuildingDef def, RoomDef room) {
+        return def.getCellX() + ":" + def.getCellY() + ":" + room.metaId;
+    }
+
+    /** The remembered rooms, separated by ';', for the save. */
+    static String remembered() {
+        return String.join(";", remembered);
+    }
+
+    /** Replaces the remembered rooms with those from a save; null or empty starts with none. */
+    static void remember(String saved) {
+        remembered.clear();
+        if (saved == null) {
+            return;
+        }
+        for (String key : saved.split(";")) {
+            if (!key.isBlank()) {
+                remembered.add(key.trim());
+            }
+        }
     }
 
     private NativeRooms() {}
