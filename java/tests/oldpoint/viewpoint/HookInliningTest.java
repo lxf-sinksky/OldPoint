@@ -31,9 +31,10 @@ public final class HookInliningTest {
         check("UpperFloorObjects$PickPatch", false);
         check("Bridge$IsoToScreenXPatch", false);
         check("Bridge$IsoToScreenYPatch", false);
+        check("CorpseMenuGuard$FetchPatch", false);
         CameraBlendTest.run();
         WindowSurfaceTest.run();
-        System.out.println("PASS 8 production Hooks inlined into a foreign package");
+        System.out.println("PASS 9 production Hooks inlined into a foreign package");
     }
 
     private static void check(String nestedName, boolean hasFrame) throws Exception {
@@ -127,6 +128,26 @@ public final class HookInliningTest {
             } finally {
                 topDown.setBoolean(null, false);
                 viewpoint.core.View.enabled = false;
+            }
+            return;
+        }
+        if (nestedName.equals("CorpseMenuGuard$FetchPatch")) {
+            Class<?> fixture = new ByteBuddy().subclass(Object.class).name("zombie.iso.CorpseMenuFetchFixture")
+                    .defineMethod("fetch", void.class, Visibility.PUBLIC, Ownership.STATIC)
+                    .withParameters(se.krka.kahlua.vm.KahluaTable.class, zombie.iso.IsoObject.class,
+                            double.class, boolean.class)
+                    .intercept(net.bytebuddy.implementation.StubMethod.INSTANCE)
+                    .visit(Advice.to(advice, ClassFileLocator.Simple.of(name, bytes)).on(named("fetch")))
+                    .make().load(HookInliningTest.class.getClassLoader(), ClassLoadingStrategy.Default.WRAPPER)
+                    .getLoaded();
+            var fetch = fixture.getMethod("fetch", se.krka.kahlua.vm.KahluaTable.class, zombie.iso.IsoObject.class,
+                    double.class, boolean.class);
+            // Not a corpse: the object is left alone.
+            var object = new zombie.iso.IsoObject();
+            fetch.invoke(null, null, object, 0.0, true);
+            fetch.invoke(null, null, null, 0.0, true);
+            if (object.spriteName != null) {
+                throw new AssertionError("The corpse menu guard must not rename other objects");
             }
             return;
         }
