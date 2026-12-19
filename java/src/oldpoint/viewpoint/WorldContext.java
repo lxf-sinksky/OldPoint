@@ -18,6 +18,7 @@ public final class WorldContext {
     private static IsoObject pressed, menuObject;
     private static IsoCell pressedCell;
     private static long pressedAt;
+    private static zombie.iso.objects.IsoDeadBody unnamedCorpse;
     private static int mouseX, mouseY;
     private static final Vector2 ground = new Vector2();
     private static final float[] corners = new float[8];
@@ -26,6 +27,12 @@ public final class WorldContext {
     private WorldContext() {}
 
     public static void clear() {
+        if (unnamedCorpse != null) {
+            if ("".equals(unnamedCorpse.spriteName)) {
+                unnamedCorpse.spriteName = null;
+            }
+            unnamedCorpse = null;
+        }
         pressed = null;
         menuObject = null;
         pressedCell = null;
@@ -129,7 +136,21 @@ public final class WorldContext {
 
     public static IsoObject begin(IsoObject object) {
         menuObject = fresh() ? pressed : object;
+        nameCorpse(menuObject);
         return menuObject;
+    }
+
+    /**
+     * The game's menu code compares each clicked object's sprite name with burnt floor names when the
+     * player carries a shovel or broom, and throws on a corpse, whose sprite has no name. An empty name
+     * fails that check harmlessly and keeps the corpse's own options. {@link #clear} restores it.
+     */
+    private static void nameCorpse(IsoObject object) {
+        if (object instanceof zombie.iso.objects.IsoDeadBody body && body.getSprite() != null
+                && body.getSprite().getName() == null && body.spriteName == null) {
+            body.spriteName = "";
+            unnamedCorpse = body;
+        }
     }
 
     public static boolean inMenu() {
