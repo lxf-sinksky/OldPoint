@@ -238,6 +238,24 @@ public final class Pointer {
         return true;
     }
 
+    private static final ThreadLocal<float[]> screenPoint = ThreadLocal.withInitial(() -> new float[2]);
+
+    /**
+     * Lua isoToScreenX/Y for the overhead view. Vanilla projects with the fixed iso camera, so mods that
+     * place labels, arrows or health bars this way drew them in the wrong place once the view turned.
+     * A point behind the camera goes far off screen, which the usual on-screen checks then hide.
+     */
+    public static float isoToScreen(int player, float x, float y, float z, boolean vertical, float vanilla) {
+        if (player != 0 || projection == null || !CameraController.topDownActive()) {
+            return vanilla;
+        }
+        float[] out = screenPoint.get();
+        if (!project(x, y, groundHeight(z), out, 0)) {
+            return -100000f;
+        }
+        return vertical ? out[1] : out[0];
+    }
+
     public static boolean aim(Object playerValue, Object vectorValue) {
         if (!CameraController.topDownActive()) {
             return false;

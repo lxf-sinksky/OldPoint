@@ -29,9 +29,11 @@ public final class HookInliningTest {
         check("Bridge$OverheadCrosshairPatch", false);
         check("CameraBlend", false);
         check("UpperFloorObjects$PickPatch", false);
+        check("Bridge$IsoToScreenXPatch", false);
+        check("Bridge$IsoToScreenYPatch", false);
         CameraBlendTest.run();
         WindowSurfaceTest.run();
-        System.out.println("PASS 6 production Hooks inlined into a foreign package");
+        System.out.println("PASS 8 production Hooks inlined into a foreign package");
     }
 
     private static void check(String nestedName, boolean hasFrame) throws Exception {
@@ -125,6 +127,34 @@ public final class HookInliningTest {
             } finally {
                 topDown.setBoolean(null, false);
                 viewpoint.core.View.enabled = false;
+            }
+            return;
+        }
+        if (nestedName.startsWith("Bridge$IsoToScreen")) {
+            Class<?> fixture = new ByteBuddy().subclass(Object.class)
+                    .name("zombie.Lua.IsoToScreenFixture" + nestedName.substring(18))
+                    .defineMethod("probe", float.class, Visibility.PUBLIC, Ownership.STATIC)
+                    .withParameters(int.class, float.class, float.class, float.class)
+                    .intercept(FixedValue.value(123f))
+                    .visit(Advice.to(advice, ClassFileLocator.Simple.of(name, bytes)).on(named("probe")))
+                    .make().load(HookInliningTest.class.getClassLoader(), ClassLoadingStrategy.Default.WRAPPER)
+                    .getLoaded();
+            var probe = fixture.getMethod("probe", int.class, float.class, float.class, float.class);
+            var topDown = CameraController.class.getDeclaredField("topDown");
+            topDown.setAccessible(true);
+            for (boolean overhead : new boolean[] {false, true}) {
+                viewpoint.core.View.enabled = overhead;
+                topDown.setBoolean(null, overhead);
+                try {
+                    // No overhead frame captured yet, or not overhead: the vanilla position stands.
+                    if (!Float.valueOf(123f).equals(probe.invoke(null, 0, 10f, 20f, 0f))
+                            || !Float.valueOf(123f).equals(probe.invoke(null, 1, 10f, 20f, 0f))) {
+                        throw new AssertionError("isoToScreen must keep the vanilla value without a projection: " + name);
+                    }
+                } finally {
+                    topDown.setBoolean(null, false);
+                    viewpoint.core.View.enabled = false;
+                }
             }
             return;
         }

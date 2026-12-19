@@ -531,6 +531,27 @@ public final class Bridge {
         }
     }
 
+    // Mods place world labels and markers with these. Overhead, use the 3D view's projection.
+    @Patch(className = "zombie.Lua.LuaManager$GlobalObject", methodName = "isoToScreenX", strictMatch = true)
+    public static final class IsoToScreenXPatch {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) int player, @Patch.Argument(1) float x,
+                @Patch.Argument(2) float y, @Patch.Argument(3) float z,
+                @Patch.Return(readOnly = false) float result) {
+            result = Pointer.isoToScreen(player, x, y, z, false, result);
+        }
+    }
+
+    @Patch(className = "zombie.Lua.LuaManager$GlobalObject", methodName = "isoToScreenY", strictMatch = true)
+    public static final class IsoToScreenYPatch {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) int player, @Patch.Argument(1) float x,
+                @Patch.Argument(2) float y, @Patch.Argument(3) float z,
+                @Patch.Return(readOnly = false) float result) {
+            result = Pointer.isoToScreen(player, x, y, z, true, result);
+        }
+    }
+
     // Vanilla Zoom In / Zoom Out keys reach doZoomScroll through this method. Mark it so ZoomPatch applies them.
     @Patch(className = "zombie.ui.UIManager", methodName = "handleZoomKeys", strictMatch = true)
     public static final class ZoomKeysPatch {
