@@ -895,7 +895,7 @@ public final class Bridge {
         @Patch.OnEnter
         public static void enter(
                 @Patch.Argument(0) viewpoint.render.FrameContext frame, @Patch.Argument(1) Object models) {
-            TreeClearing.beforeOutline(frame);
+            TreeClearing.beforeOutline(frame, models);
         }
 
         @Patch.OnExit(onThrowable = Throwable.class)
