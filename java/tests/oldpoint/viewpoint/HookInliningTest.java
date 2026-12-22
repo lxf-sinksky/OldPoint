@@ -29,9 +29,16 @@ public final class HookInliningTest {
         check("Bridge$OverheadCrosshairPatch", false);
         check("CameraBlend", false);
         check("UpperFloorObjects$PickPatch", false);
+        check("Bridge$IsoToScreenXPatch", false);
+        check("Bridge$IsoToScreenYPatch", false);
+        check("CorpseMenuGuard$FetchPatch", false);
+        check("Bridge$ZoomKeysPatch", false);
+        check("BloodFxCompat$FieldPatch", false);
+        check("BloodFxCompat$ReliefPatch", false);
+        check("NearVegetationCompat$LeavesPatch", false);
         CameraBlendTest.run();
         WindowSurfaceTest.run();
-        System.out.println("PASS 6 production Hooks inlined into a foreign package");
+        System.out.println("PASS 13 production Hooks inlined into a foreign package");
     }
 
     private static void check(String nestedName, boolean hasFrame) throws Exception {
@@ -102,6 +109,30 @@ public final class HookInliningTest {
                         return defineClass(name, bytes, 0, bytes.length);
                     }
                 }.define();
+        Class<?>[] probeTypes = switch (nestedName) {
+            case "Bridge$ZoomKeysPatch" -> new Class<?>[0];
+            case "BloodFxCompat$FieldPatch" -> new Class<?>[] {org.joml.Matrix4f.class, float.class, float.class,
+                    float.class, double.class, double.class, double.class, boolean.class};
+            case "BloodFxCompat$ReliefPatch" -> new Class<?>[] {Object.class, float.class, float.class};
+            case "NearVegetationCompat$LeavesPatch" -> new Class<?>[] {
+                    viewpoint.render.SceneData.class, viewpoint.platform.GlProgram.class};
+            default -> null;
+        };
+        if (probeTypes != null) {
+            var fixture = new ByteBuddy().subclass(Object.class).name("foreign.HookFixture")
+                    .defineMethod("probe", void.class, Visibility.PUBLIC, Ownership.STATIC)
+                    .withParameters(probeTypes)
+                    .intercept(net.bytebuddy.implementation.StubMethod.INSTANCE)
+                    .visit(Advice.to(advice, ClassFileLocator.Simple.of(name, bytes)).on(named("probe")))
+                    .make().load(HookInliningTest.class.getClassLoader(), ClassLoadingStrategy.Default.WRAPPER)
+                    .getLoaded();
+            Object[] values = new Object[probeTypes.length];
+            for (int i = 0; i < probeTypes.length; i++) {
+                values[i] = java.lang.reflect.Array.get(java.lang.reflect.Array.newInstance(probeTypes[i], 1), 0);
+            }
+            fixture.getMethod("probe", probeTypes).invoke(null, values);
+            return;
+        }
         if (nestedName.equals("UpperFloorObjects$PickPatch")) {
             var type = zombie.iso.IsoObject.class;
             Class<?> fixture = new ByteBuddy().subclass(Object.class).name("viewpoint.interact.MouseTargetsFixture")
@@ -125,6 +156,54 @@ public final class HookInliningTest {
             } finally {
                 topDown.setBoolean(null, false);
                 viewpoint.core.View.enabled = false;
+            }
+            return;
+        }
+        if (nestedName.equals("CorpseMenuGuard$FetchPatch")) {
+            Class<?> fixture = new ByteBuddy().subclass(Object.class).name("zombie.iso.CorpseMenuFetchFixture")
+                    .defineMethod("fetch", void.class, Visibility.PUBLIC, Ownership.STATIC)
+                    .withParameters(se.krka.kahlua.vm.KahluaTable.class, zombie.iso.IsoObject.class,
+                            double.class, boolean.class)
+                    .intercept(net.bytebuddy.implementation.StubMethod.INSTANCE)
+                    .visit(Advice.to(advice, ClassFileLocator.Simple.of(name, bytes)).on(named("fetch")))
+                    .make().load(HookInliningTest.class.getClassLoader(), ClassLoadingStrategy.Default.WRAPPER)
+                    .getLoaded();
+            var fetch = fixture.getMethod("fetch", se.krka.kahlua.vm.KahluaTable.class, zombie.iso.IsoObject.class,
+                    double.class, boolean.class);
+            // Not a corpse: the object is left alone.
+            var object = new zombie.iso.IsoObject();
+            fetch.invoke(null, null, object, 0.0, true);
+            fetch.invoke(null, null, null, 0.0, true);
+            if (object.spriteName != null) {
+                throw new AssertionError("The corpse menu guard must not rename other objects");
+            }
+            return;
+        }
+        if (nestedName.startsWith("Bridge$IsoToScreen")) {
+            Class<?> fixture = new ByteBuddy().subclass(Object.class)
+                    .name("zombie.Lua.IsoToScreenFixture" + nestedName.substring(18))
+                    .defineMethod("probe", float.class, Visibility.PUBLIC, Ownership.STATIC)
+                    .withParameters(int.class, float.class, float.class, float.class)
+                    .intercept(FixedValue.value(123f))
+                    .visit(Advice.to(advice, ClassFileLocator.Simple.of(name, bytes)).on(named("probe")))
+                    .make().load(HookInliningTest.class.getClassLoader(), ClassLoadingStrategy.Default.WRAPPER)
+                    .getLoaded();
+            var probe = fixture.getMethod("probe", int.class, float.class, float.class, float.class);
+            var topDown = CameraController.class.getDeclaredField("topDown");
+            topDown.setAccessible(true);
+            for (boolean overhead : new boolean[] {false, true}) {
+                viewpoint.core.View.enabled = overhead;
+                topDown.setBoolean(null, overhead);
+                try {
+                    // No overhead frame captured yet, or not overhead: the vanilla position stands.
+                    if (!Float.valueOf(123f).equals(probe.invoke(null, 0, 10f, 20f, 0f))
+                            || !Float.valueOf(123f).equals(probe.invoke(null, 1, 10f, 20f, 0f))) {
+                        throw new AssertionError("isoToScreen must keep the vanilla value without a projection: " + name);
+                    }
+                } finally {
+                    topDown.setBoolean(null, false);
+                    viewpoint.core.View.enabled = false;
+                }
             }
             return;
         }

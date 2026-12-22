@@ -131,6 +131,10 @@ local treeClearingRadius = options:addSlider(
     0, 36, 1, 10,
     textOrFallback("UI_OldPoint_TreeClearingHelp", "Show folded trees and 3D trees as outlines within the same circle, centred one radius toward the camera. Radius 0 disables the effect.")
 )
+local treeTransparency = options:addSlider(
+    "treeTransparency", getText("UI_OldPoint_TreeTransparency"), 10, 100, 1, 100,
+    getText("UI_OldPoint_TreeTransparencyHelp")
+)
 
 local hideUnenteredRooms = options:addTickBox("hideUnenteredRooms", getText("UI_OldPoint_HideUnenteredRooms"), false,
     getText("UI_OldPoint_HideUnenteredRoomsHelp"))
@@ -183,9 +187,32 @@ local mirrorOptions = {
     enteringDriver, leavingDriver, aimingCamera, releasedCamera, playerOutline,
     aimingSystem, visionRange, visionIndicator, visionShade, visionShadeStrength, minimumDistance, maximumDistance,
     steppedZoom, zoomStepSize, padGain, padAssist, padHead, padLock, lockGain,
-    memoryPolicy, hiddenWallOpacity, treeClearing, treeClearingRadius, stairView, hideUnenteredRooms
+    memoryPolicy, hiddenWallOpacity, treeClearing, treeClearingRadius, treeTransparency, stairView, hideUnenteredRooms
 }
 local mirrorReady = false
+local mirrorFailed = false
+
+local function mirrorAvailable()
+    if mirrorFailed then return false end
+    if OldPointBridge.settingsAvailable and not OldPointBridge.settingsAvailable() then
+        mirrorFailed = true
+        mirrorReady = false
+        return false
+    end
+    return true
+end
+
+local function tryMirror(action)
+    if mirrorFailed then return false end
+    local ok, result = pcall(action)
+    if not ok then
+        mirrorFailed = true
+        mirrorReady = false
+        print("[OldPoint] Viewpoint menu sync disabled. Use ModOptions. " .. tostring(result))
+        return false
+    end
+    return result
+end
 local minimumMigrationDone = false
 local menuLayout = {
     {"SettingsCamera",
@@ -196,7 +223,7 @@ local menuLayout = {
         {"GroupTilt", tiltEnabled, tiltFocus, tiltBand, tiltCurve, tiltFollow}},
     {"SettingsVisual",
         {"GroupVision", visionRange, visionIndicator, visionShade, visionShadeStrength},
-        {"GroupCutaway", playerOutline, hiddenWallOpacity, treeClearing, treeClearingRadius, stairView, hideUnenteredRooms}},
+        {"GroupCutaway", playerOutline, hiddenWallOpacity, treeClearing, treeClearingRadius, treeTransparency, stairView, hideUnenteredRooms}},
     {"GroupFeatures",
         {"GroupAimSystem", aimingSystem},
         {"GroupLoot", itemMenu},
@@ -212,6 +239,7 @@ local menuLayout = {
 
 local function registerMirror()
     if mirrorReady or not OldPointBridge or not OldPointBridge.settingsToggle then return end
+    if not mirrorAvailable() then return end
     local descriptions, sections = {}, {}
     for _, tab in ipairs(menuLayout) do
         local rows = {getText("UI_OldPoint_" .. tab[1])}
@@ -228,30 +256,29 @@ local function registerMirror()
         descriptions[#descriptions + 1] = table.concat(rows, "\n")
     end
     OldPointBridge.settingsTabs(table.concat(descriptions, "\r"))
+    if not mirrorAvailable() then return end
     for _, option in ipairs(mirrorOptions) do
         local section = sections[option.id]
         local help = option.tooltip or ""
-        local ok, error = pcall(function()
-            if option.type == "tickbox" then
-                OldPointBridge.settingsToggle(option.id, option.name, section, help, option:getValue() == true)
-            elseif option.type == "slider" then
-                -- Register the neutral reset point; applyOptions then syncs the player's saved angle.
-                local initial = option == hiddenWallOpacity and 20 or option == verticalViewAdjustment and 0
-                    or (option == padGain or option == lockGain) and 1
-                    or (tonumber(option:getValue()) or option.value)
-                OldPointBridge.settingsNumber(option.id, option.name, section, help,
-                    option.min, option.max, option.step, initial)
-            elseif option.type == "combobox" then
-                local values = {}
-                for i = 1, #option.values do values[i] = tostring(i - 1) end
-                OldPointBridge.settingsChoice(option.id, option.name, section, help,
-                    table.concat(values, "\t"), table.concat(option.values, "\t"),
-                    (tonumber(option:getValue()) or 1) - 1)
-            elseif option.type == "keybind" then
-                OldPointBridge.settingsKey(option.id, option.name, section, help, tonumber(option:getValue()) or 0)
-            end
-        end)
-        if not ok then print("[OldPoint] Viewpoint setting " .. option.id .. ": " .. tostring(error)) end
+        if option.type == "tickbox" then
+            OldPointBridge.settingsToggle(option.id, option.name, section, help, option:getValue() == true)
+        elseif option.type == "slider" then
+            -- Register the neutral reset point; applyOptions then syncs the player's saved angle.
+            local initial = option == hiddenWallOpacity and 20 or option == verticalViewAdjustment and 0
+                or (option == padGain or option == lockGain) and 1
+                or (tonumber(option:getValue()) or option.value)
+            OldPointBridge.settingsNumber(option.id, option.name, section, help,
+                option.min, option.max, option.step, initial)
+        elseif option.type == "combobox" then
+            local values = {}
+            for i = 1, #option.values do values[i] = tostring(i - 1) end
+            OldPointBridge.settingsChoice(option.id, option.name, section, help,
+                table.concat(values, "\t"), table.concat(option.values, "\t"),
+                (tonumber(option:getValue()) or 1) - 1)
+        elseif option.type == "keybind" then
+            OldPointBridge.settingsKey(option.id, option.name, section, help, tonumber(option:getValue()) or 0)
+        end
+        if not mirrorAvailable() then return end
     end
     if OldPointBridge.settingsShownWhen then
         for _, option in ipairs({tiltFocus, tiltBand, tiltCurve, tiltFollow}) do
@@ -261,6 +288,7 @@ local function registerMirror()
             OldPointBridge.settingsShownWhen(option.id, visionRange.id, 1)
         end
         OldPointBridge.settingsShownWhen(treeClearingRadius.id, treeClearing.id, 1)
+        OldPointBridge.settingsShownWhen(treeTransparency.id, treeClearing.id, 1)
         OldPointBridge.settingsShownWhen(padHead.id, padAssist.id, 1)
         OldPointBridge.settingsShownWhen(lockGain.id, padLock.id, 1)
         OldPointBridge.settingsShownWhen("controllerBackpack", "viewpointItemMenu", 1)
@@ -271,7 +299,7 @@ local function registerMirror()
             OldPointBridge.settingsShownWhen(id, "cameraControlMode", 1)
         end
     end
-    mirrorReady = true
+    mirrorReady = mirrorAvailable()
 end
 
 local function pushMirror()
@@ -281,12 +309,21 @@ local function pushMirror()
         if option.type == "tickbox" then value = value == true and 1 or 0
         elseif option.type == "combobox" then value = (tonumber(value) or 1) - 1 end
         OldPointBridge.settingsPut(option.id, tonumber(value) or 0)
+        if not mirrorAvailable() then return end
     end
 end
 
-local function pullMirror()
-    for _, option in ipairs(mirrorOptions) do
-        local value = OldPointBridge.settingsGet(option.id)
+local function pollMirror()
+    local changed = OldPointBridge.settingsChanged()
+    if not mirrorAvailable() or not changed then return false end
+    -- Read everything before committing any changes to ModOptions.
+    local values = {}
+    for i, option in ipairs(mirrorOptions) do
+        values[i] = OldPointBridge.settingsGet(option.id)
+        if not mirrorAvailable() then return false end
+    end
+    for i, option in ipairs(mirrorOptions) do
+        local value = values[i]
         if value and value == value then
             if option.type == "tickbox" then option:setValue(value ~= 0)
             elseif option.type == "combobox" then option:setValue(math.floor(value) + 1)
@@ -297,6 +334,7 @@ local function pullMirror()
             else option:setValue(math.floor(value + 0.5)) end
         end
     end
+    return true
 end
 
 local function applyOptions()
@@ -403,6 +441,11 @@ local function applyOptions()
         treeClearingRadius:setValue(radius)
         OldPointBridge.setTreeClearing(treeClearing:getValue() == true and radius > 0, radius)
     end
+    if OldPointBridge and OldPointBridge.setTreeTransparency then
+        local transparency = math.max(10, math.min(100, tonumber(treeTransparency:getValue()) or 100))
+        treeTransparency:setValue(transparency)
+        OldPointBridge.setTreeTransparency(transparency)
+    end
     if OldPointBridge and OldPointBridge.setHiddenWallOpacity then
         local opacity = math.max(0, math.min(50, tonumber(hiddenWallOpacity:getValue()) or 20))
         hiddenWallOpacity:setValue(opacity)
@@ -414,7 +457,7 @@ local function applyOptions()
     if OldPointBridge and OldPointBridge.setStairView then
         OldPointBridge.setStairView(stairView:getValue() == true)
     end
-    pushMirror()
+    if mirrorReady then tryMirror(pushMirror) end
     if migratedMinimum then PZAPI.ModOptions:save() end
 end
 
@@ -433,9 +476,7 @@ Events.OnGameStart.Add(function()
     if startupOverhead:getValue() then Events.OnTick.Add(enterStartupView) end
 end)
 Events.OnTick.Add(function()
-    if mirrorReady and OldPointBridge and OldPointBridge.settingsChanged
-        and OldPointBridge.settingsChanged() then
-        pullMirror()
+    if mirrorReady and tryMirror(pollMirror) then
         applyOptions()
         PZAPI.ModOptions:save()
     end
@@ -531,7 +572,7 @@ end
 Events.OnGameBoot.Add(function()
     pcall(function() PZAPI.ModOptions:load() end)
     migrateRotationOptions()
-    registerMirror()
+    tryMirror(registerMirror)
     applyOptions()
 end)
 

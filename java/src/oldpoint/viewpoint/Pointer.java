@@ -6,6 +6,7 @@ import org.joml.Matrix4d;
 import org.joml.Vector3f;
 import org.joml.Vector4d;
 import viewpoint.core.Frame;
+import viewpoint.render.FarRelief;
 
 import zombie.characters.IsoGameCharacter;
 import zombie.input.Mouse;
@@ -35,7 +36,11 @@ public final class Pointer {
             double oz,
             int width,
             int height,
-            float terrainHeight) {}
+            float terrainHeight,
+            FarRelief.Lift relief) {}
+
+    /** Fixed-point passes that place a cursor ray on Viewpoint's relief. */
+    private static final int RELIEF_PASSES = 8;
 
     private Pointer() {}
 
@@ -73,7 +78,47 @@ public final class Pointer {
                         frame.scene.originZ,
                         width,
                         height,
-                        terrainHeight);
+                        terrainHeight,
+                        viewpoint.far.Relief.current());
+    }
+
+    /**
+     * Viewpoint draws the world raised by its relief: a native point at game (x, y) is drawn
+     * {@code relief.scene(x, y)} units above its flat height (see Viewpoint's WorldToScreen and MousePick). The lift
+     * is zero under the camera anchor, so it is near zero at the player.
+     */
+    private static double relief(Projection p, double x, double y) {
+        FarRelief.Lift lift = p.relief;
+        if (lift == null || !(lift.levels() > 0)) {
+            return 0;
+        }
+        float height = lift.scene(x, y);
+        return Float.isFinite(height) ? height : 0;
+    }
+
+    /**
+     * Ray parameter where the cursor ray meets the relief-raised surface {@code flat} units above the scene origin.
+     * Each pass samples the relief where the previous estimate met the surface.
+     */
+    private static double surfaceT(Projection p, Vector4d near, Vector4d far, double flat) {
+        double dy = far.y - near.y;
+        double lift = 0;
+        double t = (flat - near.y) / dy;
+        if (p.relief == null || !(p.relief.levels() > 0)) {
+            return t;
+        }
+        for (int i = 0; i < RELIEF_PASSES && Double.isFinite(t); i++) {
+            double x = -(near.x + t * (far.x - near.x) + p.ox);
+            double y = -(near.z + t * (far.z - near.z) + p.oz);
+            double next = relief(p, x, y);
+            if (Math.abs(next - lift) < 0.001) {
+                break;
+            }
+            // On a steep face plain passes can alternate between two heights. Later passes settle between them.
+            lift = i < 3 ? next : 0.5 * (next + lift);
+            t = (flat + lift - near.y) / dy;
+        }
+        return t;
     }
 
     public static boolean overUI() {
@@ -105,7 +150,7 @@ public final class Pointer {
         if (!Double.isFinite(dy) || dy >= -1e-12) {
             return false;
         }
-        double t = (floor * 2.4494896 + p.terrainHeight - p.oy - near.y) / dy;
+        double t = surfaceT(p, near, far, floor * 2.4494896 + p.terrainHeight - p.oy);
         float x = (float) (-near.x - t * (far.x - near.x) - p.ox);
         float y = (float) (-near.z - t * (far.z - near.z) - p.oz);
         if (!Double.isFinite(t) || t < 0 || !Float.isFinite(x) || !Float.isFinite(y)) {
@@ -115,6 +160,7 @@ public final class Pointer {
         return true;
     }
 
+    /** Flat floor height plus the terrain camera offset. {@link #project} adds Viewpoint's relief per point. */
     static double groundHeight(double floor) {
         Projection p = projection;
         return floor + (p == null ? 0 : p.terrainHeight / 2.4494896);
@@ -176,7 +222,7 @@ public final class Pointer {
         if (p == null) {
             return false;
         }
-        double rx = -x - p.ox, ry = z * 2.4494896 - p.oy, rz = -y - p.oz;
+        double rx = -x - p.ox, ry = z * 2.4494896 + relief(p, x, y) - p.oy, rz = -y - p.oz;
         Matrix4d m = p.forward;
         double w = m.m03() * rx + m.m13() * ry + m.m23() * rz + m.m33();
         if (!Double.isFinite(w) || w <= 1e-8) {
@@ -190,6 +236,24 @@ public final class Pointer {
         out[offset] = (float) ((sx + 1) * 0.5 * p.width);
         out[offset + 1] = (float) ((1 - sy) * 0.5 * p.height);
         return true;
+    }
+
+    private static final ThreadLocal<float[]> screenPoint = ThreadLocal.withInitial(() -> new float[2]);
+
+    /**
+     * Lua isoToScreenX/Y for the overhead view. Vanilla projects with the fixed iso camera, so mods that
+     * place labels, arrows or health bars this way drew them in the wrong place once the view turned.
+     * A point behind the camera goes far off screen, which the usual on-screen checks then hide.
+     */
+    public static float isoToScreen(int player, float x, float y, float z, boolean vertical, float vanilla) {
+        if (player != 0 || projection == null || !CameraController.topDownActive()) {
+            return vanilla;
+        }
+        float[] out = screenPoint.get();
+        if (!project(x, y, groundHeight(z), out, 0)) {
+            return -100000f;
+        }
+        return vertical ? out[1] : out[0];
     }
 
     public static boolean aim(Object playerValue, Object vectorValue) {
@@ -244,7 +308,7 @@ public final class Pointer {
             result.set(0, 0);
             return true;
         }
-        double t = (plane - near.y) / denominator;
+        double t = surfaceT(p, near, far, plane);
         double worldX = -(near.x + t * (far.x - near.x) + p.ox);
         double worldY = -(near.z + t * (far.z - near.z) + p.oz);
         float x = (float) (worldX - ((ring || pad) ? player.getX() : player.getAimOriginPosX()));
@@ -384,7 +448,7 @@ public final class Pointer {
         // The rendered terrain is relative to the camera. Native collision uses flat floors.
         double base = floor * 2.4494896 - p.oy - near.y;
         double lift = p.terrainHeight;
-        var relief = viewpoint.far.Relief.current();
+        var relief = p.relief;
         if (relief != null && relief.levels() > 0) {
             // Sample at body height to avoid picking terrain behind a standing target.
             for (int i = 0; i < 3; i++) {

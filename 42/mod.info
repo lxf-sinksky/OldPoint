@@ -1,10 +1,10 @@
 name=OldPoint
 id=OldPoint
 author=sinksky、卧龙锅巴、Pantstain
-modversion=0.6.167
+modversion=0.6.169
 versionMin=42.23
 require=Viewpoint,PZVoxelStudioViewpoint
 javaJarFile=media/java/client/OldPoint.jar
 javaPkgName=oldpoint.viewpoint
 ZBVersionMin=2.3.0
-description=Compatible with Project Zomboid 42.23 and the official Project Viewpoint 0.1.7.1 release.
+description=Compatible with Project Zomboid 42.23 and the official Project Viewpoint 0.1.7.2 release.

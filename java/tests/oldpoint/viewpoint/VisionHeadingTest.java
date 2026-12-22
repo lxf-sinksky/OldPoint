@@ -401,7 +401,44 @@ public final class VisionHeadingTest {
                     }
                 }
             }
+            // Like vanilla getAimingMode, held precision aim keeps the melee and unarmed cursor on the near ring.
+            player.melee = true;
+            precision.setDefault();
+            heldAxis = zombie.input.JoypadAxis1d.RightTrigger;
+            for (int i = 0; i < 8; i++) {
+                float x = (float) Math.cos(i * Math.PI / 4);
+                float y = (float) Math.sin(i * Math.PI / 4);
+                for (int tick = 0; tick < 400; tick++) {
+                    time += 10_000_000L;
+                    if (!aim.resolveStick(player, 1920, 1080, cursor, true, x, y, false, time)) {
+                        throw new AssertionError("No melee stick cursor");
+                    }
+                }
+                if (!Pointer.ground(player.getZ(), cursor.x, cursor.y, cursor)
+                        || Math.abs(Math.hypot(cursor.x - player.getX(), cursor.y - player.getY()) - 1.5) > 0.002) {
+                    throw new AssertionError("Melee precision aim left the near ring");
+                }
+            }
+            // The look button with an R3 press pans the camera but neither locks a zombie nor frees the melee cursor.
+            heldAxis = null;
+            nativeLookHeld = true;
+            GamepadAim.allowLock = true;
+            for (int tick = 0; tick < 400; tick++) {
+                time += 10_000_000L;
+                if (!aim.resolveStick(player, 1920, 1080, cursor, true, 1, 0, tick % 2 == 0, time)) {
+                    throw new AssertionError("No melee look cursor");
+                }
+            }
+            if (field(GamepadAim.class, "manual").get(aim) != null) {
+                throw new AssertionError("R3 locked a target with a melee weapon");
+            }
+            if (!Pointer.ground(player.getZ(), cursor.x, cursor.y, cursor)
+                    || Math.abs(Math.hypot(cursor.x - player.getX(), cursor.y - player.getY()) - 1.5) > 0.002) {
+                throw new AssertionError("Melee look button left the near ring");
+            }
         } finally {
+            GamepadAim.allowLock = false;
+            player.melee = false;
             binding.set(precision, savedBinding);
             heldAxis = null;
             heldButton = null;
@@ -411,7 +448,7 @@ public final class VisionHeadingTest {
             field(input, "buttonsActive").setBoolean(null, savedActive);
             player.precision = false;
         }
-        System.out.println("PASS: Default, remapped button and Original stick-aim presets retain near ring on release and far reach on hold");
+        System.out.println("PASS: Default, remapped button and Original stick-aim presets retain near ring on release and far reach on hold; melee stays near");
     }
 
     private static void verifyHeldAim(TestPlayer player) throws Exception {
@@ -654,6 +691,9 @@ public final class VisionHeadingTest {
         @Override public float getForwardDirectionY() { return 0; }
         boolean precision;
         @Override public boolean isPrecisionAimKeyDown() { return precision; }
+        // Allocated without constructors, so the default must be false: a ranged weapon unless melee is set.
+        boolean melee;
+        @Override public boolean isRangedWeaponEquipped() { return !melee; }
         @Override public int getJoypadBind() { return 0; }
         Stats stats;
         Moodles moodles;

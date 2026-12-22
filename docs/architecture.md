@@ -5,7 +5,7 @@ OldPoint extends Viewpoint with an overhead camera, aiming and interaction adapt
 | Module | Responsibility |
 | --- | --- |
 | `Bridge` | Exposes `OldPointBridge` to Lua and hosts camera, input, drawing, and shader hooks. |
-| `OldPoint_Options.lua`, `SettingsMirror` | Mod options, mirrored Viewpoint settings, and change synchronization. |
+| `OldPoint_Options.lua`, `SettingsMirror` | PZAPI.ModOptions owns configuration. SettingsSync stops Viewpoint menu registration and polling after a linkage or runtime failure until restart. Other callbacks remain active. |
 | `CameraController`, `ViewpointCameraAdapter` | Mode transitions and remembered orientation; reflective access to Viewpoint camera internals. |
 | `OrbitInput`, `ResetMotion`, `Zoom`, `Layout` | Orbit input, cursor restoration, transitions, zoom and geometry. |
 | `ProjectionDepth`, `TiltShift` | Scene depth parameters and tilt-shift post-processing. |
@@ -17,7 +17,7 @@ OldPoint extends Viewpoint with an overhead camera, aiming and interaction adapt
 | `ControllerLootNavigation`, `BackpackPanel`, `OldPoint_ControllerBackpack.lua` | Controller navigation across loot and backpack panels, with Lua inventory actions. |
 | `StairView` | Tracks the viewed landing and floor during stair climbing; occlusion and vision consume that state. |
 | `SearchShade`, `OldPoint_Forage.lua` | Capture search-mode settings from Lua and supply the overhead search effect to rendering. |
-| `OverheadCompat`, `OldPoint_Furniture.lua`, `BloodFxCompat`, `VehicleArea` | Furniture cursor, add-on aiming compatibility, Blood FX ray adaptation and vehicle-use area outlines. |
+| `OverheadCompat`, `OldPoint_Furniture.lua`, `BloodFxCompat`, `NearVegetationCompat`, `VehicleArea` | Furniture cursor, add-on aiming compatibility, Blood FX ray and floor-blood centre adaptation, Near Vegetation falling-leaf centre, and vehicle-use area outlines. |
 | `VisionSystem`, `VisionShade`, `VisionFade`, `ZombieVisibility` | Vision capture, out-of-view shading, fading, and visibility. |
 | `Interior`, `NativeRooms`, `NativeCutaway`, `OutdoorTargets`, `OutdoorCutaway`, `RoomWallOcclusion` | Coordinate capture and select indoor/outdoor spaces and candidate walls. |
 | `CutawayProjection`, `WallTopology`, `WallContour` | Continuous projection, physical wall adjacency, and endpoint contours. |
@@ -47,6 +47,8 @@ shader hook → OcclusionShaders
 - Orbit records the cursor before dragging, uses relative motion, and restores it within the window after Viewpoint releases capture and recenters. Horizontal input uses an 8 ms time constant and at most 0.006 radians of lag; release stops pursuit without inertia.
 
 ### Room Visibility and Wall Proxies
+
+When hiding unvisited rooms in single player, RoomMemory stores a UUID in player mod data and records seen rooms by cell in per-character Global ModData during visibility updates. Disabling the option retains saved history. Multiplayer clients use session memory only. Returning directly from overhead to first or third person on foot follows the character and levels the camera.
 
 - Room-visibility changes must handle terrain, opening, and object passes together. Check an unseen room and its transition to visible in game before release. Terrain-only darkening can leave doors and models visible against black walls.
 - Treat original `ChunkMeshData` and its native buffers as borrowed: do not modify or free them. Retire only owned replacements through Viewpoint's render-thread retirement queue, keep CPU/GPU caches bounded, and retain the previous cutaway while source geometry is incomplete.
@@ -79,7 +81,7 @@ OldPoint 为 Viewpoint 增加俯视相机、瞄准与交互适配，以及建筑
 | ControllerLootNavigation / BackpackPanel / OldPoint_ControllerBackpack.lua | 手柄操作拾取和背包面板，Lua 执行物品栏动作 |
 | StairView | 跟踪楼梯上层落脚点和可见楼层，供遮挡和视野系统读取 |
 | SearchShade / OldPoint_Forage.lua | 从 Lua 取得搜索模式参数，供俯视搜索效果渲染使用 |
-| OverheadCompat / OldPoint_Furniture.lua / BloodFxCompat / VehicleArea | 家具光标、附加模组瞄准、Blood FX 射线和车辆可交互区域适配 |
+| OverheadCompat / OldPoint_Furniture.lua / BloodFxCompat / NearVegetationCompat / VehicleArea | 家具光标、附加模组瞄准、Blood FX 射线与地面血迹中心、Near Vegetation 落叶中心、车辆可交互区域适配 |
 | VisionSystem / VisionShade / VisionFade / ZombieVisibility | 游戏视野取样、视野外着色与可见性相关的淡化和表现 |
 | Interior | 编排遮挡捕获，按 SceneData 保存结果，提供 CPU 遮挡查询 |
 | NativeRooms / NativeCutaway | 从游戏房间和原版可见性状态选取目标空间 |
@@ -119,6 +121,8 @@ Viewpoint 拥有实际的 `View.enabled`、`View.thirdPerson` 和 Look 状态。
 - 规则表最多容纳 32 个上层区域和 128 条墙规则。内容相同时复用打包结果。
 
 ## 房间可见性与墙体代理
+
+单机开启隐藏未探索房间时，RoomMemory 在角色 ModData 中保存 UUID，按角色和地图 Cell 分组，在可见性更新时将已探索房间写入 Global ModData。关闭选项保留历史。联机客户端仅使用会话内记忆。步行时通过快捷键从俯视返回第一或第三人称，镜头跟随角色当前朝向并回到水平。
 
 - 修改房间可见性时，必须同时处理地形、开口和物体渲染通道，并在发布前进游戏检查未见房间及其转为可见的过程。仅压暗地形可能使门和模型仍显示在黑墙前。
 - 原始 `ChunkMeshData` 和原生缓冲区是借用资源，不得修改或释放。仅通过 Viewpoint 的渲染线程回收队列释放自有替换网格；限制 CPU/GPU 缓存容量，源几何不完整时保留上一次遮挡结果。

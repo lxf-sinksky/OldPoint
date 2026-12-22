@@ -36,7 +36,6 @@ final class NativeRooms {
     static volatile boolean hideUnentered;
     private static final java.util.WeakHashMap<IsoPlayer, java.util.Set<RoomDef>> visits = new java.util.WeakHashMap<>();
     private static long lastLog;
-
     private static long nextSight;
     private static java.lang.ref.WeakReference<IsoPlayer> sightPlayer = new java.lang.ref.WeakReference<>(null);
     private static RoomDef sightRoom;
@@ -109,12 +108,25 @@ final class NativeRooms {
             var visible = LightingJNI.getVisibleRooms(player.getIndex());
             var keys = new HashSet<Key>();
             if (visible != null) for (var v : visible) keys.add(new Key(v.cellX, v.cellY, v.metaId));
+            var memory = RoomMemory.forPlayer(player);
             for (var def : buildings) {
                 if (def == null) continue;
+                String cellKey = def.getCellX() + ":" + def.getCellY();
                 for (var room : def.getRooms()) {
-                    if (room.level == z && keys.contains(new Key(def.getCellX(), def.getCellY(), room.metaId))) entered.add(room);
+                    if (room.level != z) continue;
+                    // Not vanilla RoomDef.explored: world generation also sets it for whole looted, burnt, stash and
+                    // basement buildings the player has never seen.
+                    if (keys.contains(new Key(def.getCellX(), def.getCellY(), room.metaId))
+                            || RoomMemory.seen(memory, cellKey, room.metaId)) {
+                        entered.add(room);
+                    }
                 }
                 reveal(player, def, z, entered);
+                for (var room : def.getRooms()) {
+                    if (room.level == z && entered.contains(room)) {
+                        RoomMemory.mark(memory, cellKey, room.metaId);
+                    }
+                }
             }
         }
         var result = new ArrayList<Shade>();

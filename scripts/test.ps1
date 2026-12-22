@@ -40,7 +40,7 @@ function Invoke-JavaTest {
 # Compile only the suites being run, into one isolated test output directory.
 $tests = @()
 if ($selected -contains 'Hooks') {
-    $tests += 'HookInliningTest', 'CameraBlendTest', 'WindowSurfaceTest', 'ProjectionDepthTest', 'SquareObjectsTest', 'VisionHeadingTest', 'ControllerMenuLuaTest', 'GamepadMotionTest'
+    $tests += 'RoomMemoryTest', 'SettingsSyncTest', 'HookInliningTest', 'CameraBlendTest', 'WindowSurfaceTest', 'ProjectionDepthTest', 'SquareObjectsTest', 'VisionHeadingTest', 'ControllerMenuLuaTest', 'GamepadMotionTest'
 }
 if ($selected -contains 'Occlusion') { $tests += 'OcclusionRulesTest', 'CutawayGeometryTest', 'CutawayProjectionTest' }
 if ($selected -contains 'Reference') { $tests += 'NativeWallContour', 'NativeWallContourTest', 'CutawayProjectionTest' }
@@ -72,7 +72,18 @@ if ($selected -contains 'Occlusion') {
     }
 }
 if ($selected -contains 'Hooks') {
+    Invoke-JavaTest 'RoomMemoryTest'
     Invoke-JavaTest 'HookInliningTest'
+    & $java -cp "$testOut;$jar;$Game;$ZombieBuddy" oldpoint.viewpoint.SettingsSyncTest
+    if ($LASTEXITCODE -ne 0) { throw 'SettingsSyncTest failed' }
+    foreach ($fixture in 'settings_boot_test.lua', 'settings_test.lua') {
+        Invoke-JavaTest 'ControllerMenuLuaTest' @(
+            (Join-Path (Split-Path -Parent $Game) 'stdlib.lua'),
+            (Join-Path $repo 'java/tests/settings_setup.lua'),
+            (Join-Path $repo '42/media/lua/client/OldPoint_Options.lua'),
+            (Join-Path $repo "java/tests/$fixture")
+        )
+    }
     Invoke-JavaTest 'ProjectionDepthTest'
     Invoke-JavaTest 'SquareObjectsTest'
     Invoke-JavaTest 'GamepadMotionTest'

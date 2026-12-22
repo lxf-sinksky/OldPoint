@@ -4,7 +4,7 @@
 
 ## Project and Runtime
 
-OldPoint is a client-side Project Zomboid Build 42 mod that adds a playable overhead view to Viewpoint and adapts camera movement, mouse and controller aiming, interaction, vision, and building occlusion. The game supplies the world, player, native input, and Lua runtime; Viewpoint owns view state and rendering; ZombieBuddy supplies Java hooks and Lua exposure. The target combination is game `42.23`, official Viewpoint `0.1.7.1`, its `PZVoxelStudioViewpoint` model mod, and ZombieBuddy `2.3.0` or later.
+OldPoint is a client-side Project Zomboid Build 42 mod that adds a playable overhead view to Viewpoint and adapts camera movement, mouse and controller aiming, interaction, vision, and building occlusion. The game supplies the world, player, native input, and Lua runtime; Viewpoint owns view state and rendering; ZombieBuddy supplies Java hooks and Lua exposure. The target combination is game `42.23`, official Viewpoint `0.1.7.2`, its `PZVoxelStudioViewpoint` model mod, and ZombieBuddy `2.3.0` or later.
 
 - [`42/`](../42/) is the mod distribution tree: metadata, Lua, translations, and the packaged `OldPoint.jar`.
 - [`java/src/oldpoint/viewpoint/`](../java/src/oldpoint/viewpoint/) contains the Java product code in one package; [`java/tests/`](../java/tests/) contains offline tests and fixtures.

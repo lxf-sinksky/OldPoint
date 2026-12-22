@@ -32,6 +32,11 @@ public final class TreeClearing {
 
     private static volatile boolean enabled = true;
     private static volatile float radius = 10;
+    /** Largest fade a cleared tree reaches. Below 1 a tree stays dithered instead of becoming an outline. */
+    private static volatile float strength = 1;
+    /** Vanilla IsoTree fade speed: 0.045 alpha per 30 FPS frame on foot, twice that in a vehicle. */
+    private static final float FADE_PER_SECOND = 0.045f * 30;
+    private static final float VEHICLE_FADE_PER_SECOND = 0.09f * 30;
     private static final Map<SceneData, Selection> snapshots = Collections.synchronizedMap(new WeakHashMap<>());
     private static final ThreadLocal<State> drawing = new ThreadLocal<>();
     private static final Map<PackModel, Boolean> treeModels = new WeakHashMap<>();
@@ -60,6 +65,10 @@ public final class TreeClearing {
         if (!enabled) {
             clear();
         }
+    }
+
+    public static void configureTransparency(double percent) {
+        strength = Double.isFinite(percent) ? (float) (Math.max(10, Math.min(100, percent)) / 100) : 1;
     }
 
     public static void clear() {
@@ -184,10 +193,12 @@ public final class TreeClearing {
         float dt = Math.min(.05f, Math.max(0f, (now - lastFrame) * 1e-9f));
         lastFrame = now;
         owner = player;
+        float step = dt * (player.getVehicle() != null ? VEHICLE_FADE_PER_SECOND : FADE_PER_SECOND);
+        float target = strength;
         // Retain only occupied cells outside the new footprint until they fade back in.
         int right = minX + width, bottom = minY + height;
         for (int i = 0; i < old.cells.length; i += 2) {
-            if (old.cells[i] <= dt / .45f) continue;
+            if (old.cells[i] <= step) continue;
             int x = old.x + i / 2 % old.width, y = old.y + i / 2 / old.width;
             if (x < minX - 32 || x >= right + 32 || y < minY - 32 || y >= bottom + 32) continue;
             minX = Math.min(minX,x);
@@ -206,7 +217,7 @@ public final class TreeClearing {
                 int ox = x - old.x, oy = y - old.y;
                 float was = ox >= 0 && ox < old.width && oy >= 0 && oy < old.height
                         ? old.cells[2 * (oy * old.width + ox)] : 0;
-                float progress = selected ? Math.min(1f, was + dt / .35f) : was - dt / .45f;
+                float progress = fade(was, selected ? target : 0, step);
                 if (progress <= 0) continue;
                 var square = cell.getGridSquare(x, y, level);
                 if (square == null) {
@@ -237,6 +248,14 @@ public final class TreeClearing {
         }
         previous = new Selection(minX, minY, width, height, level, cells, Map.copyOf(masks));
         snapshots.put(frame.scene, previous);
+    }
+
+    /** Moves the stored fade toward its goal at a fixed rate, the way vanilla moves a tree's alpha. */
+    static float fade(float was, float goal, float step) {
+        if (was < goal) {
+            return Math.min(goal, was + step);
+        }
+        return Math.max(goal, was - step);
     }
 
     /**

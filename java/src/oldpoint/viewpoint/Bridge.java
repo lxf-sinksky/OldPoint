@@ -13,7 +13,7 @@ import zombie.iso.Vector2;
 @Exposer.LuaClass(name = "OldPointBridge")
 public final class Bridge {
     static {
-        System.out.println("[OldPoint] loaded build 0.6.167: Viewpoint 0.1.7.1, game 42.23");
+        System.out.println("[OldPoint] loaded build 0.6.169: Viewpoint 0.1.7.2, game 42.23");
     }
 
     private Bridge() {}
@@ -67,35 +67,39 @@ public final class Bridge {
         Zoom.configure(minimum, maximum, stepped, size);
     }
 
+    public static boolean settingsAvailable() {
+        return SettingsSync.enabled();
+    }
+
     public static void settingsToggle(String id, String label, String section, String help, boolean value) {
-        SettingsMirror.toggle(id, label, section, help, value);
+        SettingsSync.run(() -> SettingsMirror.toggle(id, label, section, help, value));
     }
 
     public static void settingsNumber(String id, String label, String section, String help,
                                       double min, double max, double step, double value) {
-        SettingsMirror.number(id, label, section, help, min, max, step, value);
+        SettingsSync.run(() -> SettingsMirror.number(id, label, section, help, min, max, step, value));
     }
 
     public static void settingsChoice(String id, String label, String section, String help,
                                       String values, String labels, int value) {
-        SettingsMirror.choice(id, label, section, help, values, labels, value);
+        SettingsSync.run(() -> SettingsMirror.choice(id, label, section, help, values, labels, value));
     }
 
     public static void settingsKey(String id, String label, String section, String help, int value) {
-        SettingsMirror.key(id, label, section, help, value);
+        SettingsSync.run(() -> SettingsMirror.key(id, label, section, help, value));
     }
 
     public static void settingsTabs(String labels) {
-        SettingsMirror.tabs(labels);
+        SettingsSync.run(() -> SettingsMirror.tabs(labels));
     }
 
     public static void settingsShownWhen(String id, String controller, int value) {
-        SettingsMirror.showWhen(id, controller, value);
+        SettingsSync.run(() -> SettingsMirror.showWhen(id, controller, value));
     }
 
     public static boolean drawSettingsTabs(Object page, java.util.Map<?, ?> byTab,
                                            java.util.Map<?, ?> byPlace, float width) {
-        return SettingsMirror.drawTabs(page, byTab, byPlace, width);
+        return SettingsSync.call(() -> SettingsMirror.drawTabs(page, byTab, byPlace, width), false);
     }
 
     @Patch(className = "viewpoint.platform.SettingsPages", methodName = "body", strictMatch = true)
@@ -110,15 +114,15 @@ public final class Bridge {
     }
 
     public static void settingsPut(String id, double value) {
-        SettingsMirror.put(id, value);
+        SettingsSync.run(() -> SettingsMirror.put(id, value));
     }
 
     public static double settingsGet(String id) {
-        return SettingsMirror.get(id);
+        return SettingsSync.call(() -> SettingsMirror.get(id), Double.NaN);
     }
 
     public static boolean settingsChanged() {
-        return SettingsMirror.changed();
+        return SettingsSync.call(() -> SettingsMirror.changed(), false);
     }
 
     public static void setQolWheelRouting(boolean value) {
@@ -143,6 +147,10 @@ public final class Bridge {
 
     public static void setTreeClearing(boolean enabled, double radius) {
         TreeClearing.configure(enabled, radius);
+    }
+
+    public static void setTreeTransparency(double percent) {
+        TreeClearing.configureTransparency(percent);
     }
 
     public static void setHideUnenteredRooms(boolean enabled) {
@@ -515,6 +523,41 @@ public final class Bridge {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int player, @Patch.Argument(1) int direction) {
             return Zoom.scroll(player, direction);
+        }
+    }
+
+    // Mods place world labels and markers with these. Overhead, use the 3D view's projection.
+    @Patch(className = "zombie.Lua.LuaManager$GlobalObject", methodName = "isoToScreenX", strictMatch = true)
+    public static final class IsoToScreenXPatch {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) int player, @Patch.Argument(1) float x,
+                @Patch.Argument(2) float y, @Patch.Argument(3) float z,
+                @Patch.Return(readOnly = false) float result) {
+            result = Pointer.isoToScreen(player, x, y, z, false, result);
+        }
+    }
+
+    @Patch(className = "zombie.Lua.LuaManager$GlobalObject", methodName = "isoToScreenY", strictMatch = true)
+    public static final class IsoToScreenYPatch {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) int player, @Patch.Argument(1) float x,
+                @Patch.Argument(2) float y, @Patch.Argument(3) float z,
+                @Patch.Return(readOnly = false) float result) {
+            result = Pointer.isoToScreen(player, x, y, z, true, result);
+        }
+    }
+
+    // Vanilla Zoom In / Zoom Out keys reach doZoomScroll through this method. Mark it so ZoomPatch applies them.
+    @Patch(className = "zombie.ui.UIManager", methodName = "handleZoomKeys", strictMatch = true)
+    public static final class ZoomKeysPatch {
+        @Patch.OnEnter
+        public static void enter() {
+            Zoom.zoomKeys(true);
+        }
+
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit() {
+            Zoom.zoomKeys(false);
         }
     }
 

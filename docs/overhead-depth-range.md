@@ -9,7 +9,7 @@ The overhead far plane starts at `400` and extends, with a margin, only when the
 - `FrameContext.camera` and `PackStages.uniforms`: overhead near and far in `uCamera`.
 - `IrisUniforms.matrices`: Iris main-scene projection before inverse and history calculations.
 - `IrisUniforms.camera`: Iris `near` uniform.
-- `VendorInputs.describe`: upscaler near metadata; other supplied matrices, FOV and reset state remain intact.
+- `VendorInputs.describe`: upscaler near and far metadata, matching the depth written with `uCamera`; other supplied matrices, FOV and reset state remain intact.
 
 Iris retains its original scene-far formula, including its free-camera extra distance. Shadow and separate distant-view projections do not change near plane; geometry, decal ordering and `pulled()` offsets are unchanged.
 
@@ -36,7 +36,7 @@ OldPoint 俯视模式的近裁面从 Viewpoint 默认的 `0.05` 改为 `2.0` 世
 - `PackStages.uniforms`：Viewpoint 光影阶段的 `uCamera` 使用当前俯视近、远裁面。
 - `IrisUniforms.matrices`：Iris 主场景投影，在计算逆矩阵及保存历史之前更新。
 - `IrisUniforms.camera`：Iris `near` uniform。
-- `VendorInputs.describe`：超分辨率输入的 near 元数据；保留原有矩阵、FOV 和重置状态。
+- `VendorInputs.describe`：超分辨率输入的 near 和 far 元数据，与按 `uCamera` 写入的深度一致；保留原有矩阵、FOV 和重置状态。
 
 Iris 主场景远裁面继续采用其原公式，包括自由相机的额外距离。
 阴影投影及独立远景投影不改近裁面。

@@ -26,7 +26,6 @@ final class SettingsMirror {
     private static String[] tabNames;
     private static List<List<Group>> groups;
     private static int selectedTab;
-    private static boolean reported;
 
     private SettingsMirror() {}
 
@@ -83,7 +82,7 @@ final class SettingsMirror {
             settings.put(id, setting);
             put(id, value);
         } catch (ReflectiveOperationException | RuntimeException error) {
-            report(error);
+            SettingsSync.disable(error);
         }
     }
 
@@ -106,7 +105,7 @@ final class SettingsMirror {
             applied.put(id, get(id));
             if (setting instanceof KeyBind key) appliedKeys.put(id, List.copyOf(key.chords()));
         } catch (ReflectiveOperationException | RuntimeException error) {
-            report(error);
+            SettingsSync.disable(error);
         }
     }
 
@@ -144,7 +143,7 @@ final class SettingsMirror {
     static void showWhen(String id, String controller, int value) {
         var setting = settings.get(id);
         if (setting != null && settings.containsKey(controller)) {
-            setting.shownWhen(() -> get(controller) == value);
+            setting.shownWhen(() -> Bridge.settingsGet(controller) == value);
         }
     }
 
@@ -172,7 +171,7 @@ final class SettingsMirror {
             groups = layout;
             selectedTab = 0;
         } catch (ReflectiveOperationException | RuntimeException error) {
-            report(error);
+            SettingsSync.disable(error);
         }
     }
 
@@ -196,15 +195,8 @@ final class SettingsMirror {
             }
             return true;
         } catch (ReflectiveOperationException | RuntimeException error) {
-            report(error);
+            SettingsSync.disable(error);
             return false;
-        }
-    }
-
-    private static void report(Exception error) {
-        if (!reported) {
-            reported = true;
-            System.out.println("[OldPoint] Viewpoint settings mirror unavailable: " + error);
         }
     }
 }

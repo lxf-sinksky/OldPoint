@@ -118,6 +118,7 @@ final class CameraController {
                 enterOverhead(true);
             } else {
                 directEntryRequested = false;
+                boolean wasTopDown = topDown;
                 if (topDown) {
                     float yaw = rotating ? Look.yaw : orbitYaw;
                     if (!nativeFixedView && Float.isFinite(yaw)) {
@@ -126,6 +127,9 @@ final class CameraController {
                     leaveTopDown();
                 }
                 setThirdPersonMode(mode == 2);
+                if (wasTopDown) {
+                    faceCharacterView();
+                }
             }
             return true;
         } catch (ReflectiveOperationException error) {
@@ -179,6 +183,21 @@ final class CameraController {
         var player = zombie.characters.IsoPlayer.players[0];
         if (player != null && player.getVehicle() == null) {
             player.setTargetAndCurrentDirection((float) Math.cos(yaw), (float) Math.sin(yaw));
+        }
+    }
+
+    /**
+     * Leaving overhead for first or third person: look the way the character faces now, not the way the camera
+     * looked before overhead started. The character may have turned many times while overhead.
+     */
+    private static void faceCharacterView() {
+        var player = zombie.characters.IsoPlayer.players[0];
+        if (player == null || player.getVehicle() != null) {
+            return;
+        }
+        float yaw = player.getDirectionAngleRadians();
+        if (Float.isFinite(yaw)) {
+            faceEntryCamera(yaw);
         }
     }
 
@@ -373,6 +392,7 @@ final class CameraController {
         if (topDown) {
             leaveTopDown();
             setThirdPersonMode(false);
+            faceCharacterView();
             System.out.println("[OldPoint] camera: first person");
         } else if (View.thirdPerson) {
             enterOverhead(true);
@@ -479,6 +499,9 @@ final class CameraController {
         }
         leaveTopDown();
         setThirdPersonMode(target == EntryMode.THIRD_PERSON || target == EntryMode.ORIGINAL && originalThird);
+        if (target != EntryMode.ORIGINAL) {
+            faceCharacterView();
+        }
         System.out.println("[OldPoint] direct overhead return: " + target);
     }
 

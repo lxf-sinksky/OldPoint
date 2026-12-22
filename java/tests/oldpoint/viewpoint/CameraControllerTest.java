@@ -47,12 +47,13 @@ public final class CameraControllerTest {
             case "remember-first" -> {
                 Look.yaw = 1.2f;
                 Look.pitch = 0.3f;
+                player.facingY = 1;
                 FP.cursorVisible(true);
                 overhead();
                 CameraController.enterOverheadRemembered();
                 require(View.enabled && !View.thirdPerson && !CameraController.topDownActive(), "Return to first");
-                close(Look.yaw, 1.2f, "Restore yaw");
-                close(Look.pitch, 0.3f, "Restore pitch");
+                close(Look.yaw, (float) Math.PI / 2, "Face current character");
+                close(Look.pitch, 0f, "Level camera");
                 require(FP.cursorVisible(), "Restore cursor");
                 require(Zoom.remembered == 1 && Zoom.restored == 1, "Remember and restore zoom once");
             }
@@ -61,6 +62,7 @@ public final class CameraControllerTest {
                 overhead();
                 CameraController.enterOverheadRemembered();
                 require(View.enabled && View.thirdPerson && !CameraController.topDownActive(), "Return to third");
+                close(Look.yaw, 0f, "Third person faces character");
             }
             case "remember-original" -> {
                 View.enabled = false;

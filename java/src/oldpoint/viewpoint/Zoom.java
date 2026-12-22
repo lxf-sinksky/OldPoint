@@ -24,6 +24,7 @@ public final class Zoom {
     private static final WheelCycle wheelCycle = new WheelCycle();
     private static volatile int reservedModifier;
     private static boolean reportedWheelFallback;
+    private static boolean zoomKeys;
 
     private Zoom() {}
 
@@ -118,18 +119,33 @@ public final class Zoom {
         // vanilla does; the mouse wheel never reaches this for a controller player.
         IsoPlayer owner = IsoPlayer.players[0];
         if (owner != null && GamepadAim.bound(owner)) {
-            if (direction != 0 && !SettingsWindow.shown()) {
-                // One wheel press is one vanilla zoom level, about a quarter: three smooth wheel notches or one step.
-                for (int i = stepped ? 1 : 3; i > 0; i--) {
-                    adjust(direction);
-                }
-            }
+            zoomLevel(direction);
+            return true;
+        }
+        // The vanilla Zoom In / Zoom Out keys also call doZoomScroll, from UIManager.handleZoomKeys.
+        if (zoomKeys) {
+            zoomLevel(direction);
             return true;
         }
         // The generic event/native-input route owns the wheel. Core may be
         // skipped, called twice, or called by another camera mod independently.
         // None of those calls may apply a second zoom to this input dispatch.
         return true;
+    }
+
+    /** One vanilla zoom level, about a quarter: three smooth wheel notches or one step. */
+    private static void zoomLevel(int direction) {
+        if (direction == 0 || SettingsWindow.shown()) {
+            return;
+        }
+        for (int i = stepped ? 1 : 3; i > 0; i--) {
+            adjust(direction);
+        }
+    }
+
+    /** Set while vanilla UIManager.handleZoomKeys runs, so its doZoomScroll calls are told apart from the wheel. */
+    public static synchronized void zoomKeys(boolean active) {
+        zoomKeys = active;
     }
 
     /** Kept for older Lua scripts; wheel ownership is now independent of QOL. */

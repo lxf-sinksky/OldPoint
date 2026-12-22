@@ -70,6 +70,7 @@ public final class FP {
     'zombie/characters/IsoGameCharacter.java': '''package zombie.characters;
 public class IsoGameCharacter {
     public Object vehicle; public float facingX, facingY;
+    public float getDirectionAngleRadians() { return (float) Math.atan2(facingY, facingX); }
     public Object getVehicle() { return vehicle; }
     public void setTargetAndCurrentDirection(float x, float y) { facingX = x; facingY = y; }
 }
