@@ -15,7 +15,7 @@ Run `scripts/test.ps1`: the default suites are Camera, Occlusion, and Hooks; sel
 | Hooks | `HookInliningTest` | Production advice executes after real ByteBuddy inlining into foreign packages, including an overhead mouse pick with a non-null object and square, and Blood FX splat order is restored after the draw. |
 | Hooks | `CameraBlendTest` | Timing, shortest yaw path, interrupted transitions and stale player reset. |
 | Hooks | `WindowSurfaceTest` | Pane intersection from both sides of north and west edges, frame and sill exclusion, commercial glass and foreground depth. |
-| Hooks | `ProjectionDepthTest` | Projection and inverse, Iris and upscaler parameters, normal-frame isolation and five Viewpoint hooks. |
+| Hooks | `ProjectionDepthTest` | Placement ray geometry, projection and inverse, Iris and upscaler parameters, normal-frame isolation and five Viewpoint hooks. |
 | Hooks | `SquareObjectsTest` | Build 42.22 `List` and legacy indexed square-object access. |
 | Hooks | `GamepadMotionTest` | Camera sectors, cursor dead zones, frame-rate independence, duplicate sampling and independent sensitivity settings. |
 | Hooks | `ControllerMenuLuaTest` | Item target restoration, backpack actions, reload prompts, held camera panel, focus handoff and disconnect cleanup in the game Lua runtime. |
@@ -51,7 +51,7 @@ Hooks 中的 RoomMemoryTest 用 Kahlua 读写三万个房间并检查角色隔�
 | Camera | CameraDrawingTest | 快照读取、线程隔离和异常清理 |
 | Camera | ZoomLimitsTest（由 `run_zoom_tests.py` 生成） | 原版最近缩放换算、滚轮范围与视距记忆恢复 |
 | Hooks | HookInliningTest | 实际生产回调通过 ByteBuddy 内联到外部包后可以执行，且 Blood FX 血迹顺序在绘制后恢复 |
-| Hooks | ProjectionDepthTest | 投影与逆投影、Iris 和超分辨率参数、普通帧隔离及五个 Viewpoint 挂接入口 |
+| Hooks | ProjectionDepthTest | 放置射线几何、投影与逆投影、Iris 和超分辨率参数、普通帧隔离及五个 Viewpoint 挂接入口 |
 | Hooks | SquareObjectsTest | 42.22 的 `List` 签名和旧式索引列表都能读取，避免直接绑定变化的返回类型 |
 | Hooks | GamepadMotionTest | 手柄相机扇区、准星死区、帧率独立与重复采样，瞄准和锁定灵敏度独立 |
 | Hooks | ControllerMenuLuaTest | 在游戏 Lua 运行器中验证物品菜单目标恢复、背包操作、装填提示、长按相机面板、焦点交还与断开清理 |

@@ -31,7 +31,27 @@ import zombie.iso.sprite.IsoSprite;
 
 /** Real JOML and Viewpoint data classes; no GL context. Checks projection/reconstruction consistency. */
 public final class ProjectionDepthTest {
+    private static void placement() {
+        float[] ray = {0.25f, 2.5f, 5, 0.6f, 0, -0.8f};
+        var ground = Placement.ground(ray, 0, (x, y) -> 0.25, 0, 0);
+        var table = Placement.trace(ray, ground, (x, y) -> 0.25, true, (x, y) -> x == 2 ? 0.5 : 0);
+        var floor = Placement.trace(ray, ground, (x, y) -> 0.25, false, (x, y) -> 0);
+        var stairs = Placement.trace(ray, ground, (x, y) -> 0.25, true, (x, y) -> Double.NaN);
+        if (ground.x() != 3 || table.x() != 2 || table.y() != 2 || table.along() >= ground.along()
+                || Math.abs(table.up() - 1.4747448) > 0.00001 || floor != ground || stairs != null) {
+            throw new AssertionError("overhead surface selection");
+        }
+        float[] vertical = {-0.25f, -0.5f, 5, 0, 0, -1};
+        var basement = Placement.ground(vertical, -1, (x, y) -> 0, 0, 0);
+        var shelf = Placement.trace(vertical, basement, (x, y) -> 0, true, (x, y) -> 0.75);
+        if (shelf.x() != -1 || shelf.y() != -1 || shelf.z() != -1 || Math.abs(shelf.up() + 0.6123724) > 1e-5) {
+            throw new AssertionError("vertical ray in basement");
+        }
+        System.out.println("PASS: placement on raised terrain, table, floor, stair fallback and basement shelf");
+    }
+
     public static void main(String[] args) throws Exception {
+        placement();
         Frame frame = new Frame();
         frame.scene.projection.setPerspective(Layout.FOV, 16.0f / 9.0f, 0.05f, 400.0f);
         Matrix4f original = new Matrix4f(frame.scene.projection);
