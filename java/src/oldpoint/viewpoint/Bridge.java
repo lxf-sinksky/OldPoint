@@ -20,7 +20,7 @@ public final class Bridge {
         } catch (ClassNotFoundException | LinkageError | SecurityException unavailable) {
             System.out.println("[OldPoint] grass pass unavailable: " + unavailable);
         }
-        System.out.println("[OldPoint] loaded build 0.6.169: Viewpoint 0.1.7.2, game 42.23");
+        System.out.println("[OldPoint] loaded build 0.6.170: Viewpoint 0.1.7.2, game 42.23");
     }
 
     private Bridge() {}
