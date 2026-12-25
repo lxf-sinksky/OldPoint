@@ -35,10 +35,11 @@ public final class HookInliningTest {
         check("Bridge$ZoomKeysPatch", false);
         check("BloodFxCompat$FieldPatch", false);
         check("BloodFxCompat$ReliefPatch", false);
+        check("BloodFxCompat$SplatCutPatch", false);
         check("NearVegetationCompat$LeavesPatch", false);
         CameraBlendTest.run();
         WindowSurfaceTest.run();
-        System.out.println("PASS 13 production Hooks inlined into a foreign package");
+        System.out.println("PASS 14 production Hooks inlined into a foreign package");
     }
 
     private static void check(String nestedName, boolean hasFrame) throws Exception {
@@ -156,6 +157,38 @@ public final class HookInliningTest {
             } finally {
                 topDown.setBoolean(null, false);
                 viewpoint.core.View.enabled = false;
+            }
+            return;
+        }
+        if (nestedName.equals("BloodFxCompat$SplatCutPatch")) {
+            Class<?> fixture = new ByteBuddy().subclass(Object.class).name("bloodfx.GpuFixture")
+                    .defineMethod("render", void.class, Visibility.PUBLIC, Ownership.STATIC)
+                    .intercept(net.bytebuddy.implementation.StubMethod.INSTANCE)
+                    .visit(Advice.to(advice, ClassFileLocator.Simple.of(name, bytes)).on(named("render")))
+                    .make().load(HookInliningTest.class.getClassLoader(), ClassLoadingStrategy.Default.WRAPPER)
+                    .getLoaded();
+            var topDown = CameraController.class.getDeclaredField("topDown");
+            topDown.setAccessible(true);
+            fixture.getMethod("render").invoke(null);
+            viewpoint.core.View.enabled = true;
+            topDown.setBoolean(null, true);
+            try {
+                // Without Blood FX loaded the cut switches itself off instead of breaking the draw.
+                fixture.getMethod("render").invoke(null);
+                fixture.getMethod("render").invoke(null);
+            } finally {
+                topDown.setBoolean(null, false);
+                viewpoint.core.View.enabled = false;
+            }
+            Object[] items = {"a", "b", "c", "d", "e"};
+            Object[] held = new Object[5];
+            int shown = BloodFxCompat.partition(items, 4, held, new boolean[] {true, false, true, false, false});
+            if (shown != 2 || !java.util.Arrays.equals(items, new Object[] {"b", "d", "a", "c", "e"})) {
+                throw new AssertionError("Shown splats must come first in order: " + java.util.Arrays.toString(items));
+            }
+            System.arraycopy(held, 0, items, 0, 4);
+            if (!java.util.Arrays.equals(items, new Object[] {"a", "b", "c", "d", "e"})) {
+                throw new AssertionError("Restore must give back the original order");
             }
             return;
         }
