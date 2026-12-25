@@ -13,8 +13,9 @@ import zombie.iso.Vector2;
 @Exposer.LuaClass(name = "OldPointBridge")
 public final class Bridge {
     static {
-        // Resolve the pass outside SurfacePass transformation, without starting VP or touching GL.
+        // Resolve storage before the pass so neither loads inside another class transformation.
         try {
+            Class.forName("viewpoint.render.GrassStorage", false, Bridge.class.getClassLoader());
             Class.forName("viewpoint.render.GrassPass", false, Bridge.class.getClassLoader());
         } catch (ClassNotFoundException | LinkageError | SecurityException unavailable) {
             System.out.println("[OldPoint] grass pass unavailable: " + unavailable);

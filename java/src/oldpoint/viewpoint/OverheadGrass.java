@@ -16,7 +16,9 @@ public final class OverheadGrass {
     private static final String STRIDE = "uOPGrassTileStride";
     private static final String TILE_QUEUE = "uOPGrassTileQueue";
     private static final String MAIN = "void main() {";
-    private static final String FINISH = "if (i == 0u) finish();";
+    private static final String FAR_BASE = "uOPGrassFarBase";
+    private static final String CULL =
+            "if (outsideView(foot + vec3(0.0, 0.5 * tallest, 0.0), tallest * BLADE_SPREAD)) return;";
     private static final String CANDIDATE = """
             uint per = uint(uSlots), squareIndex = i / per, k = i - squareIndex * per;
               if (squareIndex >= uint(uSquaresX * uSquaresY)) return;""";
@@ -51,8 +53,12 @@ public final class OverheadGrass {
             return null;
         }
         if ("grass.vert".equals(path) && !source.contains(NEAR_LIGHT)
-                && source.contains("uniform int uSegments;") && source.contains(NORMAL_BLEND)) {
-            return source.replace("uniform int uSegments;", "uniform int uSegments;\nuniform int " + NEAR_LIGHT + ";")
+                && source.contains("uniform int uSegments;") && source.contains(NORMAL_BLEND)
+                && source.contains("int blade = uFirst +")) {
+            return source.replace("uniform int uSegments;",
+                            "uniform int uSegments;\nuniform int " + NEAR_LIGHT + ", " + FAR_BASE + ";")
+                    .replace("int blade = uFirst +", "int blade = (uOPGrassNearLight == 1 && uFirst > 0"
+                            + " ? uOPGrassFarBase : uFirst) +")
                     .replace(NORMAL_BLEND, NEAR_LIGHT + " == 1 ? NEAR_GROUND : " + NORMAL_BLEND);
         }
         if (!"grass_blades.comp".equals(path) || source.contains(ACTIVE)) {
@@ -61,7 +67,7 @@ public final class OverheadGrass {
         String shader = source.replace("\r\n", "\n");
         if (!shader.contains("uniform int uFinish;") || !shader.contains(BAND_DENSITY)
                 || !shader.contains(BAND_TEST) || !shader.contains(TIER_TEST) || !shader.contains(PIXEL_FADE)
-                || !shader.contains(MAIN) || !shader.contains(FINISH) || !shader.contains(CANDIDATE)
+                || !shader.contains(MAIN) || !shader.contains(CULL) || !shader.contains(CANDIDATE)
                 || !shader.contains(WIDTH_SCALE) || !shader.contains(RANGE_FADE)
                 || !shader.contains(CAMERA_DISTANCE) || !shader.contains(CAMERA_DIRECTION)) {
             return source;
@@ -100,17 +106,20 @@ public final class OverheadGrass {
                             }
                             spread += variation;
                           }
-                          if (outsideView(center, spread)) return;
-                          uint slot = atomicAdd(tierCount[GRASS_FAR], 1u);
+                          if (outsideView(center, spread + 0.5)) return;
+                          // begin zeros the instance count. finish replaces it after the compute barrier.
+                          uint slot = atomicAdd(draws[1], 1u);
                           blades[uint(uOPGrassTileQueue) + slot] = vec4(float(index), 0.0, 0.0, 0.0);
                         }
 
                         void main() {""")
-                .replace(FINISH, """
-                        if (i == 0u) {
-                              if (uOPOverheadGrass == 1) tierCount[GRASS_FAR] = 0u;
-                              finish();
-                            }""")
+                .replace(CULL, """
+                        vec3 bladeCenter = foot + vec3(0.0, 0.5 * tallest, 0.0);
+                          if (outsideView(bladeCenter, tallest * BLADE_SPREAD)) {
+                            if (!nearestGrass || outsideView(bladeCenter, tallest * BLADE_SPREAD + 0.5)) return;
+                            tier = GRASS_FAR;
+                          }
+                        """)
                 .replace(CANDIDATE, """
                         if (uOPOverheadGrass == 2) {
                             oldPointQueueGrassTile(i);
@@ -120,7 +129,7 @@ public final class OverheadGrass {
                           uint tileCount = uint(uSquaresX * uSquaresY);
                           uint per = uint(uSlots);
                           if (nearestGrass && uOPGrassTileQueue > 0) {
-                            uint queued = tierCount[GRASS_FAR];
+                            uint queued = draws[1];
                             if (queued == 0u) return;
                             per = min(uint(uBlades), uint(uNearMost) / queued);
                             if (i >= per * queued) return;
@@ -217,17 +226,21 @@ public final class OverheadGrass {
         // One vec4 per possible tile, at the end of the existing blade buffer. Round to a whole draw group.
         int queueGroups = 1 + (squareCount - 1) / (DRAW_GROUP_SIZE * VEC4S_PER_BLADE);
         int temporaryBlades = queueGroups * DRAW_GROUP_SIZE;
-        boolean queue = program.has(TILE_QUEUE) && capacity - temporaryBlades >= squareCount;
-        int usable = queue ? capacity - temporaryBlades : capacity;
+        // Keep a small one-segment fringe beyond the conservative bounds of visible blades.
+        int fringe = capacity / (32 * DRAW_GROUP_SIZE) * DRAW_GROUP_SIZE;
+        int available = capacity - fringe;
+        boolean queue = program.has(TILE_QUEUE) && available - temporaryBlades >= squareCount;
+        int usable = queue ? available - temporaryBlades : available;
         int stride = queue ? 1 : 1 + (squareCount - 1) / usable;
         int sampledSquares = 1 + (squareCount - 1) / stride;
         int slots = queue ? blades : Math.min(blades, usable / sampledSquares);
         int candidates = (int) Math.min(usable, (long) sampledSquares * slots);
 
-        // The two native ranges are consecutive. Give the usable capacity to the ordinary near draw.
+        // Buffer layout: visible blades, offscreen fringe, temporary tile queue.
         program.setInt("uNearMost", usable);
-        program.setInt("uFarMost", 0);
-        program.setInt("uFarFirst", capacity);
+        program.setInt("uFarMost", fringe);
+        program.setInt("uFarFirst", usable);
+        draw.farBase = usable;
         program.setInt("uSquaresX", tiles.width);
         program.setInt("uSquaresY", tiles.height);
         program.setInt("uSlots", slots);
@@ -235,7 +248,7 @@ public final class OverheadGrass {
         program.set("uViewProjection", draw.frame.viewProjection);
         program.setInt(STRIDE, stride);
         if (program.has(TILE_QUEUE)) {
-            program.setInt(TILE_QUEUE, queue ? usable * VEC4S_PER_BLADE : 0);
+            program.setInt(TILE_QUEUE, queue ? (usable + fringe) * VEC4S_PER_BLADE : 0);
         }
         if (queue) {
             program.setInt(ACTIVE, 2);
@@ -302,6 +315,9 @@ public final class OverheadGrass {
         if (program.has(NEAR_LIGHT)) {
             Draw draw = current.get();
             program.setInt(NEAR_LIGHT, draw != null && draw.nearest ? 1 : 0);
+            if (draw != null && draw.nearest) {
+                program.setInt(FAR_BASE, draw.farBase);
+            }
         }
     }
 
@@ -311,6 +327,7 @@ public final class OverheadGrass {
         private final FrameContext frame;
         private GlProgram program;
         private boolean nearest;
+        private int farBase;
 
         private Draw(FrameContext frame) {
             this.frame = frame;

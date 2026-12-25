@@ -45,6 +45,10 @@ public final class HookInliningTest {
 
     private static void grassShaders() throws Exception {
         var loader = Bridge.class.getClassLoader();
+        var storage = Class.forName("viewpoint.render.GrassStorage", false, loader);
+        var program = viewpoint.platform.GlProgram.class;
+        storage.getDeclaredMethod("begin", int.class, boolean.class, program);
+        storage.getDeclaredMethod("draw", program, int.class, boolean.class, int.class);
         var pass = Class.forName("viewpoint.render.GrassPass", false, loader);
         pass.getDeclaredMethod("draw", viewpoint.render.FrameContext.class,
                 Class.forName("viewpoint.render.Targets", false, loader));
@@ -53,13 +57,25 @@ public final class HookInliningTest {
             try (var input = loader.getResourceAsStream("viewpoint/shaders/" + file)) {
                 String original = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
                 String patched = OverheadGrass.shader(file, original);
+                if (file.endsWith(".comp")) {
+                    for (String token : new String[]{"nearestGrass ? GRASS_NEAR : fromEye < uLodReach",
+                            "nearestGrass ? 1.0 : shareAt(away)", "atomicAdd(draws[1], 1u)",
+                            "uint queued = draws[1]", "if (!nearestGrass || outsideView(bladeCenter",
+                            "tier = GRASS_FAR;", "if (!nearestGrass) { height *= smoothstep"}) {
+                        if (!patched.contains(token)) {
+                            throw new AssertionError("Missing grass shader branch: " + token);
+                        }
+                    }
+                } else if (!patched.contains("? uOPGrassFarBase : uFirst")) {
+                    throw new AssertionError("Missing fringe offset");
+                }
                 String marker = file.endsWith(".comp") ? "uOPOverheadGrass" : "uOPGrassNearLight";
                 if (!patched.contains(marker) || !patched.equals(OverheadGrass.shader(file, patched))) {
                     throw new AssertionError("Grass shader patch failed: " + file);
                 }
             }
         }
-        System.out.println("PASS: Viewpoint grass pass signatures and both grass shaders");
+        System.out.println("PASS: Viewpoint grass storage and pass signatures and both grass shaders");
     }
 
     private static void check(String nestedName, boolean hasFrame) throws Exception {
