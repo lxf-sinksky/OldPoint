@@ -24,6 +24,7 @@ OldPoint extends Viewpoint with an overhead camera, aiming and interaction adapt
 | `OpeningFade`, `ObjectFade`, `ObjectOpacity` | Opening and object representations and shared opacity state. |
 | `OcclusionSnapshot`, `OcclusionRules` | Shared CPU/GPU capture result; rule packing and reuse without OpenGL. |
 | `OcclusionRendering`, `CutawayData`, `OcclusionShaders` | Drawing-thread binding, GPU upload and restoration, built-in and Iris shader transformation. |
+| `TreeClearing`, `TreeCards` | Hide nearby overhead trees and reuse Viewpoint's target-outline pass for their silhouettes. |
 
 ```text
 Lua → OldPointBridge → settings, camera, aiming, interaction
@@ -45,6 +46,7 @@ shader hook → OcclusionShaders
 - Snapshot origin, player, direction, and eye use Viewpoint rendering axes; rectangles, wall positions, and floor use game coordinates. Captured lists and tree arrays are owned by capture and treated as read-only by consumers, not fully copied each frame.
 - Packed rules hold at most 32 upper regions and 128 wall rules; identical contents reuse the packed result.
 - Orbit records the cursor before dragging, uses relative motion, and restores it within the window after Viewpoint releases capture and recenters. Horizontal input uses an 8 ms time constant and at most 0.006 radians of lag; release stops pursuit without inertia.
+- Overhead tree outlines reuse Viewpoint `TargetOutline`. `mask` continues only when `loot.outline` is on (or `loot.groundOutline` in ground mode), opacity is above zero, and either `scene.targetMesh` is set or `ModelPass.draws().targeted` is true. `ModelPass.prepare` copies `scene.models` through `ModelBlend` before `drawOutlines`, so a later write to `scene.models.targeted` does not open the pass. OldPoint sets the blend copy while hidden trees exist and restores it when `mask` returns, after `ModelPass.targets`. With `scene.targetObject != -1`, `PackDraws.drawTarget` selects that object instead of the tree bitmask; folded cards still use the chunk mask. Iris composites the mask from `WorldRenderer.finish`; the built-in path composites it from `FrameEnd`.
 
 ### Room Visibility and Wall Proxies
 
@@ -92,6 +94,7 @@ OldPoint 为 Viewpoint 增加俯视相机、瞄准与交互适配，以及建筑
 | OcclusionRules | 将快照打包为规则表，比较内容并复用结果，不调用 OpenGL |
 | OcclusionRendering / CutawayData | 绘制线程的快照绑定、uniform 和 GPU 缓冲上传与恢复 |
 | OcclusionShaders | 内置与 Iris 着色器文本转换 |
+| TreeClearing / TreeCards | 隐藏俯视附近的树，并复用 Viewpoint 的目标轮廓通道绘制其剪影 |
 
 墙体规则见[墙体遮挡](continuous-cutaway-projection.md)，物体透明度见[对象消隐](object-fade.md)。测试目录中的 `NativeWallContour` 用于原版参考对照，不进入产品 JAR。
 
@@ -119,6 +122,7 @@ Viewpoint 拥有实际的 `View.enabled`、`View.thirdPerson` 和 Look 状态。
 - `OcclusionSnapshot` 的 origin、player、direction、eye 使用 Viewpoint 渲染轴；矩形、墙体位置和 floor 使用游戏坐标。
 - 捕获端拥有快照列表和树网格数组；消费端按只读约定使用，不在每帧做全量深拷贝。
 - 规则表最多容纳 32 个上层区域和 128 条墙规则。内容相同时复用打包结果。
+- 俯视树轮廓复用 Viewpoint 的 `TargetOutline`。`mask` 仅在 `loot.outline` 开启（地面模式用 `loot.groundOutline`）、不透明度大于 0，且 `scene.targetMesh` 非空或 `ModelPass.draws().targeted` 为真时继续。`ModelPass.prepare` 在 `drawOutlines` 之前经 `ModelBlend` 复制 `scene.models`，之后写 `scene.models.targeted` 打不开该通道。有隐藏树时 OldPoint 设置这份插值副本，并在 `mask` 返回、`ModelPass.targets` 之后恢复。`scene.targetObject != -1` 时 `PackDraws.drawTarget` 选择该物体而不是树的 bitmask；折叠卡片仍按 chunk mask 绘制。Iris 在 `WorldRenderer.finish` 合成遮罩，内置路径在 `FrameEnd` 合成。
 
 ## 房间可见性与墙体代理
 

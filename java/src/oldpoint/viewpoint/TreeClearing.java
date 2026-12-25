@@ -44,11 +44,13 @@ public final class TreeClearing {
     private static boolean reported;
     private static boolean reportedActive;
     private static boolean outlinePass, failed;
-    private static Boolean savedTargeted;
+    private static Boolean savedDrawsTargeted;
+    private static Object savedDraws;
     private static Field outlineMask;
     private static Field targetedField, projectionField;
     private static Method drawTarget;
     private static Method drawNative;
+    private static Method modelDraws;
     private static GlProgram nativeMask;
 
     private static Selection previous = EMPTY;
@@ -393,10 +395,13 @@ public final class TreeClearing {
         }
     }
 
-    /** Ensure the existing mask pass also runs when no mouse target is selected. */
-    public static void beforeOutline(FrameContext frame) {
+    /**
+     * Open Viewpoint's outline mask when hidden trees are the only silhouette. {@code mask} reads
+     * {@code ModelPass.draws()}, the blend copy made in {@code prepare}, not {@code scene.models}.
+     */
+    public static void beforeOutline(FrameContext frame, Object models) {
         State state = drawing.get();
-        if (!enabled || failed || state == null || state.hidden().isEmpty()) {
+        if (!enabled || failed || state == null || state.hidden().isEmpty() || models == null) {
             return;
         }
         try {
@@ -406,29 +411,33 @@ public final class TreeClearing {
                         Class.forName("viewpoint.render.PackDraws")
                                 .getDeclaredMethod(
                                         "drawTarget", SceneData.class, GlProgram.class, int.class, long.class);
+                Method draws = models.getClass().getDeclaredMethod("draws");
                 mask.setAccessible(true);
                 draw.setAccessible(true);
+                draws.setAccessible(true);
                 targetedField = frame.scene.models.getClass().getDeclaredField("targeted");
                 projectionField = FrameContext.class.getDeclaredField("plainViewProjection");
                 targetedField.setAccessible(true);
                 projectionField.setAccessible(true);
                 outlineMask = mask;
                 drawTarget = draw;
+                modelDraws = draws;
                 drawNative =
                         Class.forName("viewpoint.render.Meshes")
                                 .getDeclaredMethod(
                                         "draw", SceneData.class, GlProgram.class, byte.class, boolean[].class);
                 drawNative.setAccessible(true);
             }
-            savedTargeted = targetedField.getBoolean(frame.scene.models);
-            targetedField.setBoolean(frame.scene.models, true);
+            Object draws = modelDraws.invoke(models);
+            savedDraws = draws;
+            savedDrawsTargeted = targetedField.getBoolean(draws);
+            targetedField.setBoolean(draws, true);
         } catch (ReflectiveOperationException | RuntimeException error) {
             failOutline(error);
         }
     }
 
     public static void afterOutlineWorld(Object renderer, FrameContext frame) {
-        restoreTargeted(frame);
         State state = drawing.get();
         if (!enabled || failed || state == null || state.hidden().isEmpty() || drawTarget == null) {
             return;
@@ -486,13 +495,14 @@ public final class TreeClearing {
     }
 
     public static void restoreTargeted(FrameContext frame) {
-        if (savedTargeted != null) {
+        if (frame != null && savedDraws != null && savedDrawsTargeted != null) {
             try {
-                targetedField.setBoolean(frame.scene.models, savedTargeted);
+                targetedField.setBoolean(savedDraws, savedDrawsTargeted);
             } catch (IllegalAccessException | RuntimeException error) {
                 failOutline(error);
             } finally {
-                savedTargeted = null;
+                savedDraws = null;
+                savedDrawsTargeted = null;
             }
         }
     }
