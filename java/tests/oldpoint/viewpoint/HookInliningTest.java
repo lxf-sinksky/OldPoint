@@ -37,9 +37,29 @@ public final class HookInliningTest {
         check("BloodFxCompat$ReliefPatch", false);
         check("BloodFxCompat$SplatCutPatch", false);
         check("NearVegetationCompat$LeavesPatch", false);
+        grassShaders();
         CameraBlendTest.run();
         WindowSurfaceTest.run();
         System.out.println("PASS 14 production Hooks inlined into a foreign package");
+    }
+
+    private static void grassShaders() throws Exception {
+        var loader = Bridge.class.getClassLoader();
+        var pass = Class.forName("viewpoint.render.GrassPass", false, loader);
+        pass.getDeclaredMethod("draw", viewpoint.render.FrameContext.class,
+                Class.forName("viewpoint.render.Targets", false, loader));
+        pass.getDeclaredMethod("bands", int.class, int.class, double.class, double.class);
+        for (String file : new String[]{"grass_blades.comp", "grass.vert"}) {
+            try (var input = loader.getResourceAsStream("viewpoint/shaders/" + file)) {
+                String original = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                String patched = OverheadGrass.shader(file, original);
+                String marker = file.endsWith(".comp") ? "uOPOverheadGrass" : "uOPGrassNearLight";
+                if (!patched.contains(marker) || !patched.equals(OverheadGrass.shader(file, patched))) {
+                    throw new AssertionError("Grass shader patch failed: " + file);
+                }
+            }
+        }
+        System.out.println("PASS: Viewpoint grass pass signatures and both grass shaders");
     }
 
     private static void check(String nestedName, boolean hasFrame) throws Exception {

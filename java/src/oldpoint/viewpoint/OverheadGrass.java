@@ -42,7 +42,7 @@ public final class OverheadGrass {
     // Viewpoint's longest blade is 0.8 units, with a height scale of up to 3.
     private static final int BLADE_MARGIN = 3;
     private static final ThreadLocal<Draw> current = new ThreadLocal<>();
-    private static boolean reportedActive;
+    private static boolean reportedActive, reportedStorage;
 
     private OverheadGrass() {}
 
@@ -174,6 +174,11 @@ public final class OverheadGrass {
     }
 
     public static void afterStorageBegin(boolean cards, GlProgram program) {
+        if (!cards && !reportedStorage && CameraDrawing.drawTopDown()) {
+            reportedStorage = true;
+            System.out.println("[OldPoint] overhead grass: frame hook=" + (current.get() != null)
+                    + ", compute shader=" + program.has(ACTIVE));
+        }
         if (!program.has(ACTIVE)) {
             return;
         }

@@ -17,6 +17,7 @@ OldPoint extends Viewpoint with an overhead camera, aiming and interaction adapt
 | `ControllerLootNavigation`, `BackpackPanel`, `OldPoint_ControllerBackpack.lua` | Controller navigation across loot and backpack panels, with Lua inventory actions. |
 | `StairView` | Tracks the viewed landing and floor during stair climbing; occlusion and vision consume that state. |
 | `SearchShade`, `OldPoint_Forage.lua` | Capture search-mode settings from Lua and supply the overhead search effect to rendering. |
+| OverheadGrass | 启动时提前加载 GrassPass，不触发静态初始化。俯视真实草在已有显存预算内对可见地面统一使用近景参数，草片沿用 VP 设置。 |
 | Placement | Item drags intersect selected surfaces up to 1.5 storeys above ground. Building and furniture use floor aim. Stairs, slopes and active Fixes Pack 1.5 stable placement retain the GPU path. |
 | `OverheadCompat`, `OldPoint_Furniture.lua`, `BloodFxCompat`, `NearVegetationCompat`, `VehicleArea` | Furniture cursor, add-on aiming compatibility, Blood FX ray, floor-blood centre and hidden-floor splat adaptation, Near Vegetation falling-leaf centre, and vehicle-use area outlines. |
 | `VisionSystem`, `VisionShade`, `VisionFade`, `ZombieVisibility` | Vision capture, out-of-view shading, fading, and visibility. |
@@ -84,6 +85,7 @@ OldPoint 为 Viewpoint 增加俯视相机、瞄准与交互适配，以及建筑
 | ControllerLootNavigation / BackpackPanel / OldPoint_ControllerBackpack.lua | 手柄操作拾取和背包面板，Lua 执行物品栏动作 |
 | StairView | 跟踪楼梯上层落脚点和可见楼层，供遮挡和视野系统读取 |
 | SearchShade / OldPoint_Forage.lua | 从 Lua 取得搜索模式参数，供俯视搜索效果渲染使用 |
+| OverheadGrass | 启动时提前加载 GrassPass，不触发静态初始化。俯视真实草在已有显存预算内对可见地面统一使用近景参数，草片沿用 VP 设置。 |
 | Placement | 物品拖放检测地面以上 1.5 层内的选定表面，建筑与家具对准地面。楼梯、坡面以及启用 Fixes Pack 1.5 放置稳定功能时沿用 GPU 拾取。 |
 | OverheadCompat / OldPoint_Furniture.lua / BloodFxCompat / NearVegetationCompat / VehicleArea | 家具光标、附加模组瞄准、Blood FX 射线、地面血迹中心与隐藏楼层血迹、Near Vegetation 落叶中心、车辆可交互区域适配 |
 | VisionSystem / VisionShade / VisionFade / ZombieVisibility | 游戏视野取样、视野外着色与可见性相关的淡化和表现 |

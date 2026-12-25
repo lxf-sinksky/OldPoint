@@ -13,6 +13,12 @@ import zombie.iso.Vector2;
 @Exposer.LuaClass(name = "OldPointBridge")
 public final class Bridge {
     static {
+        // Resolve the pass outside SurfacePass transformation, without starting VP or touching GL.
+        try {
+            Class.forName("viewpoint.render.GrassPass", false, Bridge.class.getClassLoader());
+        } catch (ClassNotFoundException | LinkageError | SecurityException unavailable) {
+            System.out.println("[OldPoint] grass pass unavailable: " + unavailable);
+        }
         System.out.println("[OldPoint] loaded build 0.6.169: Viewpoint 0.1.7.2, game 42.23");
     }
 
