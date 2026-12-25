@@ -40,6 +40,8 @@ public final class TreeClearing {
     private static final Map<SceneData, Selection> snapshots = Collections.synchronizedMap(new WeakHashMap<>());
     private static final ThreadLocal<State> drawing = new ThreadLocal<>();
     private static final Map<PackModel, Boolean> treeModels = new WeakHashMap<>();
+    /** Models Viewpoint binds to an IsoTree sprite: a tree in any pack, whatever its folder is called. */
+    private static final Map<PackModel, Boolean> boundTrees = Collections.synchronizedMap(new WeakHashMap<>());
     private static Field runsField;
     private static boolean reported;
     private static boolean reportedActive;
@@ -236,8 +238,9 @@ public final class TreeClearing {
                 }
                 int at = 2 * ((y - minY) * width + x - minX);
                 cells[at] = progress;
+                var bind = tree.getSprite() == null ? null : viewpoint.packs.ModelPacks.bind(tree.getSprite());
+                if (bind != null && bind.model != null) boundTrees.put(bind.model, Boolean.TRUE);
                 if (progress < 1f) {
-                    var bind = tree.getSprite() == null ? null : viewpoint.packs.ModelPacks.bind(tree.getSprite());
                     if (bind != null) cells[at+1] = bind.model.index + 1;
                     continue;
                 }
@@ -334,8 +337,8 @@ public final class TreeClearing {
         PackModel model = (PackModel) value;
         // Match the installed 3D tree packs by asset directory, then require
         // an actual IsoTree tile below. Other packs/furniture stay untouched.
-        boolean isTree =
-                treeModels.computeIfAbsent(
+        // A fully cleared tree is hidden only here, so a pack this misses fades out and pops back.
+        boolean isTree = boundTrees.containsKey(model) || treeModels.computeIfAbsent(
                         model,
                         m -> {
                             if (m.obj == null) {
