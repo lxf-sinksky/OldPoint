@@ -55,6 +55,18 @@ public final class Bridge {
         LootHighlight.select(object);
     }
 
+    public static void beginLootContainers() {
+        LootHighlight.beginExtras();
+    }
+
+    public static void addLootContainer(Object object) {
+        LootHighlight.addExtra(object);
+    }
+
+    public static void endLootContainers() {
+        LootHighlight.endExtras();
+    }
+
     public static void setZoomLimits(double minimum, double maximum) {
         Zoom.limits(minimum, maximum);
     }
@@ -939,11 +951,13 @@ public final class Bridge {
         public static void enter(
                 @Patch.Argument(0) viewpoint.render.FrameContext frame, @Patch.Argument(1) Object models) {
             TreeClearing.beforeOutline(frame, models);
+            LootHighlight.beforeMask(frame);
         }
 
         @Patch.OnExit(onThrowable = Throwable.class)
         public static void exit(@Patch.Argument(0) viewpoint.render.FrameContext frame) {
             TreeClearing.restoreTargeted(frame);
+            LootHighlight.afterMask(frame);
         }
     }
 
@@ -983,7 +997,11 @@ public final class Bridge {
     public static final class TreeOutlineWorldPatch {
         @Patch.OnExit
         public static void exit(@Patch.This Object renderer, @Patch.Argument(0) viewpoint.render.FrameContext frame) {
-            TreeClearing.afterOutlineWorld(renderer, frame);
+            // OldPoint runs world() again for each extra loot container; draw trees and extras once.
+            if (!LootHighlight.drawingExtra()) {
+                TreeClearing.afterOutlineWorld(renderer, frame);
+                LootHighlight.afterWorld(renderer, frame);
+            }
         }
     }
 
