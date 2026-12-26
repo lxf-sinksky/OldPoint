@@ -35,10 +35,47 @@ public final class HookInliningTest {
         check("Bridge$ZoomKeysPatch", false);
         check("BloodFxCompat$FieldPatch", false);
         check("BloodFxCompat$ReliefPatch", false);
+        check("BloodFxCompat$SplatCutPatch", false);
         check("NearVegetationCompat$LeavesPatch", false);
+        grassShaders();
         CameraBlendTest.run();
         WindowSurfaceTest.run();
-        System.out.println("PASS 13 production Hooks inlined into a foreign package");
+        System.out.println("PASS 14 production Hooks inlined into a foreign package");
+    }
+
+    private static void grassShaders() throws Exception {
+        var loader = Bridge.class.getClassLoader();
+        var storage = Class.forName("viewpoint.render.GrassStorage", false, loader);
+        var program = viewpoint.platform.GlProgram.class;
+        storage.getDeclaredMethod("begin", int.class, boolean.class, program);
+        storage.getDeclaredMethod("draw", program, int.class, boolean.class, int.class);
+        var pass = Class.forName("viewpoint.render.GrassPass", false, loader);
+        pass.getDeclaredMethod("draw", viewpoint.render.FrameContext.class,
+                Class.forName("viewpoint.render.Targets", false, loader));
+        pass.getDeclaredMethod("bands", int.class, int.class, double.class, double.class);
+        for (String file : new String[]{"grass_blades.comp", "grass.vert"}) {
+            try (var input = loader.getResourceAsStream("viewpoint/shaders/" + file)) {
+                String original = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                String patched = OverheadGrass.shader(file, original);
+                if (file.endsWith(".comp")) {
+                    for (String token : new String[]{"nearestGrass ? GRASS_NEAR : fromEye < uLodReach",
+                            "nearestGrass ? 1.0 : shareAt(away)", "atomicAdd(draws[1], 1u)",
+                            "uint queued = draws[1]", "if (!nearestGrass || outsideView(bladeCenter",
+                            "tier = GRASS_FAR;", "if (!nearestGrass) { height *= smoothstep"}) {
+                        if (!patched.contains(token)) {
+                            throw new AssertionError("Missing grass shader branch: " + token);
+                        }
+                    }
+                } else if (!patched.contains("? uOPGrassFarBase : uFirst")) {
+                    throw new AssertionError("Missing fringe offset");
+                }
+                String marker = file.endsWith(".comp") ? "uOPOverheadGrass" : "uOPGrassNearLight";
+                if (!patched.contains(marker) || !patched.equals(OverheadGrass.shader(file, patched))) {
+                    throw new AssertionError("Grass shader patch failed: " + file);
+                }
+            }
+        }
+        System.out.println("PASS: Viewpoint grass storage and pass signatures and both grass shaders");
     }
 
     private static void check(String nestedName, boolean hasFrame) throws Exception {
@@ -156,6 +193,38 @@ public final class HookInliningTest {
             } finally {
                 topDown.setBoolean(null, false);
                 viewpoint.core.View.enabled = false;
+            }
+            return;
+        }
+        if (nestedName.equals("BloodFxCompat$SplatCutPatch")) {
+            Class<?> fixture = new ByteBuddy().subclass(Object.class).name("bloodfx.GpuFixture")
+                    .defineMethod("render", void.class, Visibility.PUBLIC, Ownership.STATIC)
+                    .intercept(net.bytebuddy.implementation.StubMethod.INSTANCE)
+                    .visit(Advice.to(advice, ClassFileLocator.Simple.of(name, bytes)).on(named("render")))
+                    .make().load(HookInliningTest.class.getClassLoader(), ClassLoadingStrategy.Default.WRAPPER)
+                    .getLoaded();
+            var topDown = CameraController.class.getDeclaredField("topDown");
+            topDown.setAccessible(true);
+            fixture.getMethod("render").invoke(null);
+            viewpoint.core.View.enabled = true;
+            topDown.setBoolean(null, true);
+            try {
+                // Without Blood FX loaded the cut switches itself off instead of breaking the draw.
+                fixture.getMethod("render").invoke(null);
+                fixture.getMethod("render").invoke(null);
+            } finally {
+                topDown.setBoolean(null, false);
+                viewpoint.core.View.enabled = false;
+            }
+            Object[] items = {"a", "b", "c", "d", "e"};
+            Object[] held = new Object[5];
+            int shown = BloodFxCompat.partition(items, 4, held, new boolean[] {true, false, true, false, false});
+            if (shown != 2 || !java.util.Arrays.equals(items, new Object[] {"b", "d", "a", "c", "e"})) {
+                throw new AssertionError("Shown splats must come first in order: " + java.util.Arrays.toString(items));
+            }
+            System.arraycopy(held, 0, items, 0, 4);
+            if (!java.util.Arrays.equals(items, new Object[] {"a", "b", "c", "d", "e"})) {
+                throw new AssertionError("Restore must give back the original order");
             }
             return;
         }

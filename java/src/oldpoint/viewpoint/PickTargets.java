@@ -13,6 +13,7 @@ import zombie.input.Mouse;
 import zombie.iso.IsoObject;
 import zombie.iso.IsoMovingObject;
 import zombie.iso.IsoWorld;
+import zombie.iso.objects.IsoBarricade;
 import zombie.iso.objects.IsoWorldInventoryObject;
 import zombie.iso.objects.IsoLightSwitch;
 import zombie.iso.objects.IsoDoor;
@@ -117,12 +118,20 @@ public final class PickTargets {
                 }
             }
         }
+        best = boarded(best);
         cachedHit = hit;
         cachedOriginal = original;
         cachedResolved = best;
         cachedX = Mouse.getXA();
         cachedY = Mouse.getYA();
         return best;
+    }
+
+    /** Boards have no menu of their own and may lie on the next square: use the door or window they cover. */
+    private static IsoObject boarded(IsoObject object) {
+        return object instanceof IsoBarricade boards && boards.getBarricadedObject() instanceof IsoObject covered
+                ? covered
+                : object;
     }
 
     private static boolean hasTileGeometry(IsoObject object) {

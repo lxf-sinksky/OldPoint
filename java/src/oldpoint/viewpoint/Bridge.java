@@ -13,7 +13,14 @@ import zombie.iso.Vector2;
 @Exposer.LuaClass(name = "OldPointBridge")
 public final class Bridge {
     static {
-        System.out.println("[OldPoint] loaded build 0.6.169: Viewpoint 0.1.7.2, game 42.23");
+        // Resolve storage before the pass so neither loads inside another class transformation.
+        try {
+            Class.forName("viewpoint.render.GrassStorage", false, Bridge.class.getClassLoader());
+            Class.forName("viewpoint.render.GrassPass", false, Bridge.class.getClassLoader());
+        } catch (ClassNotFoundException | LinkageError | SecurityException unavailable) {
+            System.out.println("[OldPoint] grass pass unavailable: " + unavailable);
+        }
+        System.out.println("[OldPoint] loaded build 0.6.170: Viewpoint 0.1.7.2, game 42.23");
     }
 
     private Bridge() {}
@@ -53,6 +60,18 @@ public final class Bridge {
 
     public static void setLootContainer(Object object) {
         LootHighlight.select(object);
+    }
+
+    public static void beginLootContainers() {
+        LootHighlight.beginExtras();
+    }
+
+    public static void addLootContainer(Object object) {
+        LootHighlight.addExtra(object);
+    }
+
+    public static void endLootContainers() {
+        LootHighlight.endExtras();
     }
 
     public static void setZoomLimits(double minimum, double maximum) {
@@ -938,12 +957,14 @@ public final class Bridge {
         @Patch.OnEnter
         public static void enter(
                 @Patch.Argument(0) viewpoint.render.FrameContext frame, @Patch.Argument(1) Object models) {
-            TreeClearing.beforeOutline(frame);
+            TreeClearing.beforeOutline(frame, models);
+            LootHighlight.beforeMask(frame);
         }
 
         @Patch.OnExit(onThrowable = Throwable.class)
         public static void exit(@Patch.Argument(0) viewpoint.render.FrameContext frame) {
             TreeClearing.restoreTargeted(frame);
+            LootHighlight.afterMask(frame);
         }
     }
 
@@ -983,7 +1004,11 @@ public final class Bridge {
     public static final class TreeOutlineWorldPatch {
         @Patch.OnExit
         public static void exit(@Patch.This Object renderer, @Patch.Argument(0) viewpoint.render.FrameContext frame) {
-            TreeClearing.afterOutlineWorld(renderer, frame);
+            // OldPoint runs world() again for each extra loot container; draw trees and extras once.
+            if (!LootHighlight.drawingExtra()) {
+                TreeClearing.afterOutlineWorld(renderer, frame);
+                LootHighlight.afterWorld(renderer, frame);
+            }
         }
     }
 
