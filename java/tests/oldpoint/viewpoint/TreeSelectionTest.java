@@ -51,6 +51,7 @@ public final class TreeSelectionTest {
         // A teleport while aiming: the aim point is still at the old place, thousands of tiles away.
         check(!TreeClearing.aimInReach(931 - 23165, 9669 - 19338, 104), "Stale aim point after a teleport kept");
         check(TreeClearing.aimInReach(-40, 60, 104), "Aim point in the loaded map dropped");
+        placedTreeModels();
         cropOnly(empty);
         motelBalcony(empty);
         compareFresh(empty);
@@ -59,6 +60,25 @@ public final class TreeSelectionTest {
         outlineSelection();
         outlineShaders();
         System.out.println("PASS tree modes, standalone outlines, VP target isolation, depth order and jitter offsets");
+    }
+
+    /** Near Vegetation places the tree, then its falling leaves. Only the first one is the tree. */
+    private static void placedTreeModels() throws Exception {
+        var field = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+        field.setAccessible(true);
+        var unsafe = (sun.misc.Unsafe) field.get(null);
+        var tree = (zombie.iso.objects.IsoTree) unsafe.allocateInstance(zombie.iso.objects.IsoTree.class);
+        var wood = (viewpoint.render.PackModel) unsafe.allocateInstance(viewpoint.render.PackModel.class);
+        var leaves = (viewpoint.render.PackModel) unsafe.allocateInstance(viewpoint.render.PackModel.class);
+        NearVegetationCompat.placed(new viewpoint.packs.PackBind(leaves, 0, 0, 0, 0, 1));
+        NearVegetationCompat.beginTree();
+        NearVegetationCompat.placed(new viewpoint.packs.PackBind(wood, 0, 0, 0, 0, 1));
+        NearVegetationCompat.placed(new viewpoint.packs.PackBind(leaves, 0, 0, 0, 0, 1));
+        NearVegetationCompat.endTree(tree, true);
+        check(NearVegetationCompat.model(tree) == wood, "Falling leaves replaced the tree model");
+        NearVegetationCompat.beginTree();
+        NearVegetationCompat.endTree(tree, false);
+        check(NearVegetationCompat.model(tree) == null, "Tree kept a model that is no longer drawn");
     }
 
     private static void motelBalcony(TreeClearing.Selection empty) {

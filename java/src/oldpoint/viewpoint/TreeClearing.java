@@ -464,7 +464,7 @@ public final class TreeClearing {
                 }
                 var sprite = tree.getSprite();
                 var bind = sprite == null ? null : viewpoint.packs.ModelPacks.bind(tree, sprite);
-                var model = bind == null ? null : bind.model;
+                var model = bind == null ? NearVegetationCompat.model(tree) : bind.model;
                 if (model != null) {
                     boundTrees.put(model, Boolean.TRUE);
                 }
