@@ -48,6 +48,9 @@ public final class TreeSelectionTest {
         grid.put(-2, -1, 0, 0, 0, 0);
         grid.put(0, 0, 0, 0, 0, 0);
         check(grid.finish() == empty, "Cleared grid retained data");
+        // A teleport while aiming: the aim point is still at the old place, thousands of tiles away.
+        check(!TreeClearing.aimInReach(931 - 23165, 9669 - 19338, 104), "Stale aim point after a teleport kept");
+        check(TreeClearing.aimInReach(-40, 60, 104), "Aim point in the loaded map dropped");
         cropOnly(empty);
         motelBalcony(empty);
         compareFresh(empty);

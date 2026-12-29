@@ -268,6 +268,11 @@ public final class TreeClearing {
     /** Clearing around the aimed-at ground point, and how far its centre leans toward the camera. */
     private static final float AIM_RADIUS = 4;
     private static final float AIM_LEAN = 3;
+    /** After a teleport the pointer still holds the last frame's place. No tree is loaded that far away. */
+    static boolean aimInReach(float dx, float dy, float loaded) {
+        return Math.abs(dx) <= loaded && Math.abs(dy) <= loaded;
+    }
+
     /** In a vehicle: a circle around the car and a strip of road ahead (Peek a View's numbers). */
     private static final float VEHICLE_COVER = 6;
     private static final float ROAD_AHEAD = 14;
@@ -516,7 +521,8 @@ public final class TreeClearing {
         }
         if (player instanceof zombie.characters.IsoPlayer local && local.isAiming()) {
             var ray = aimRay.get();
-            if (Pointer.ballisticsRay(level, ray[0], ray[1], ray[2])) {
+            if (Pointer.ballisticsRay(level, ray[0], ray[1], ray[2])
+                    && aimInReach(ray[2].x - px, ray[2].z - py, zombie.iso.IsoChunkMap.chunkWidthInTiles)) {
                 areas.aim = true;
                 areas.aimX = ray[2].x + towardX * AIM_LEAN;
                 areas.aimY = ray[2].z + towardY * AIM_LEAN;
