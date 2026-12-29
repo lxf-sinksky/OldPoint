@@ -37,6 +37,7 @@ public final class HookInliningTest {
         check("BloodFxCompat$ReliefPatch", false);
         check("BloodFxCompat$SplatCutPatch", false);
         check("NearVegetationCompat$LeavesPatch", false);
+        weave("NearVegetationCompat$ModelPatch", "world.Recipe", "model", 10);
         weave("Bridge$CutawayAtlasIdentityPatch", "render.Meshes", "bindPage", 2);
         weave("ViewpointVisibilityAdapter$RoomReadPatch", "visibility.Rooms", "read", 1);
         weave("TileVisibility$UploadPatch", "render.ChunkMeshData", "upload", 0);
@@ -58,7 +59,7 @@ public final class HookInliningTest {
         midframeTiming();
         CameraBlendTest.run();
         WindowSurfaceTest.run();
-        System.out.println("PASS 14 fixture hooks and 13 Viewpoint methods with production advice inlined");
+        System.out.println("PASS 14 fixture hooks and 14 Viewpoint methods with production advice inlined");
     }
 
     private static void profileSummary() {

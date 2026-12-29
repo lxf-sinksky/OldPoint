@@ -24,29 +24,51 @@ local rotationKey = options:addKeyBind(
     "cameraRotationKey", textOrFallback("UI_OldPoint_RotationKey", "Camera rotation key"), Mouse.MMB,
     textOrFallback("UI_OldPoint_RotationKeyHelp", "Hold and move the mouse to rotate overhead view. Default: middle mouse button. Click to bind a mouse button or keyboard key; clear to disable. Unavailable with the fixed vanilla angle.")
 )
-local stepAngle = options:addComboBox("stepRotationAngle", textOrFallback("UI_OldPoint_StepAngle", "Rotation angle per step"))
+local stepAngle = options:addComboBox("stepRotationAngle", textOrFallback("UI_OldPoint_StepAngle", "Rotation angle per step"),
+    getText("UI_OldPoint_StepAngleHelp"))
 stepAngle:addItem(textOrFallback("UI_OldPoint_ContinuousRotation", "Smooth rotation"), true)
 stepAngle:addItem("45")
 stepAngle:addItem("90")
 stepAngle:addItem("180")
-local stepLeft = options:addKeyBind("stepRotationLeft", textOrFallback("UI_OldPoint_StepLeft", "Rotate camera left"), 0)
-local stepRight = options:addKeyBind("stepRotationRight", textOrFallback("UI_OldPoint_StepRight", "Rotate camera right"), 0)
+local stepLeft = options:addKeyBind("stepRotationLeft", textOrFallback("UI_OldPoint_StepLeft", "Rotate camera left"), 0,
+    getText("UI_OldPoint_StepLeftHelp"))
+local stepRight = options:addKeyBind("stepRotationRight", textOrFallback("UI_OldPoint_StepRight", "Rotate camera right"), 0,
+    getText("UI_OldPoint_StepRightHelp"))
 local viewCycle = options:addTickBox(
     "threeViewCycle",
     textOrFallback("UI_OldPoint_ThreeViewCycle", "Add isometric view to Shift+O cycle (keep shaders)"),
-    true
+    true,
+    getText("UI_OldPoint_ThreeViewCycleHelp")
 )
 
-local startupOverhead = options:addTickBox("startupOverhead", getText("UI_OldPoint_StartupOverhead"), false)
+local startupOverhead = options:addTickBox("startupOverhead", getText("UI_OldPoint_StartupOverhead"), false,
+    getText("UI_OldPoint_StartupOverheadHelp"))
 
 local nativeFixedView = options:addTickBox(
     "nativeFixedView",
     textOrFallback("UI_OldPoint_NativeFixedView", "Use vanilla fixed camera angle"),
-    false
+    false,
+    getText("UI_OldPoint_NativeFixedViewHelp")
 )
 
 local verticalViewAdjustment = options:addSlider("verticalViewAdjustment", getText("UI_OldPoint_VerticalViewAdjustment"),
     -30, 30, 1, 0, getText("UI_OldPoint_VerticalViewAdjustmentHelp"))
+
+local minimumDistance = options:addSlider(
+    "minimumDistance", textOrFallback("UI_OldPoint_MinimumDistance", "Minimum view distance"),
+    10, 600, 1, 88,
+    textOrFallback("UI_OldPoint_DistanceHelp", "100 = reference distance; the closest view makes the character larger; maximum 600")
+)
+local maximumDistance = options:addSlider(
+    "maximumDistance", textOrFallback("UI_OldPoint_MaximumDistance", "Maximum view distance"),
+    10, 600, 1, 600,
+    textOrFallback("UI_OldPoint_DistanceHelp", "100 = reference distance; the closest view makes the character larger; maximum 600")
+)
+
+local steppedZoom = options:addTickBox("steppedZoom", getText("UI_OldPoint_SteppedZoom"), false,
+    getText("UI_OldPoint_SteppedZoomHelp"))
+local zoomStepSize = options:addSlider("zoomStepSize", getText("UI_OldPoint_ZoomStepSize"), 10, 600, 1, 50,
+    getText("UI_OldPoint_ZoomStepSizeHelp"))
 
 local function cameraModeOption(id, labelKey, fallback, helpKey, helpFallback)
     local option = options:addComboBox(id, textOrFallback(labelKey, fallback),
@@ -67,17 +89,23 @@ local aimingCamera = cameraModeOption("aimingCameraMode", "UI_OldPoint_AimingCam
 local releasedCamera = cameraModeOption("releasedCameraMode", "UI_OldPoint_ReleasedCameraMode", "Camera when releasing aim (Experimental)",
     "UI_OldPoint_ReleasedCameraHelp", "Default: do not switch. Switch once when aiming ends; preserve character facing direction.")
 
-local playerOutline = options:addTickBox(
-    "playerOcclusionOutline",
-    textOrFallback("UI_OldPoint_PlayerOutline", "White outline on occluded parts of the player"),
-    false
-)
-local aimingSystem = options:addComboBox("aimingSystem", textOrFallback("UI_OldPoint_AimingSystem", "Aiming system"),
-    textOrFallback("UI_OldPoint_AimingSystemHelp", "Improved: custom crosshair, red centre over zombies and a 0.1-second hit marker. Native hit chance and damage are retained."))
-aimingSystem:addItem(textOrFallback("UI_OldPoint_AimingVanilla", "Vanilla"), true)
-aimingSystem:addItem(textOrFallback("UI_OldPoint_AimingImproved", "Improved"))
+local tiltEnabled = options:addTickBox("tiltEnabled", getText("UI_OldPoint_TiltTilt"), false,
+    getText("UI_OldPoint_TiltTiltHelp"))
+local tiltFocus = options:addSlider("tiltFocus", getText("UI_OldPoint_TiltFocus"), 0, 100, 1, 50,
+    getText("UI_OldPoint_TiltFocusHelp"))
+local tiltBand = options:addSlider("tiltBand", getText("UI_OldPoint_TiltBand"), 0, 100, 1, 50,
+    getText("UI_OldPoint_TiltBandHelp"))
+local tiltBlurRadius = 75
+local tiltCurve = options:addComboBox("tiltCurve", getText("UI_OldPoint_TiltCurve"),
+    getText("UI_OldPoint_TiltCurveHelp"))
+local tiltFollow = options:addTickBox("tiltFollow", getText("UI_OldPoint_TiltFollow"), false,
+    getText("UI_OldPoint_TiltFollowHelp"))
+tiltCurve:addItem(getText("UI_OldPoint_TiltSmooth"), true)
+tiltCurve:addItem(getText("UI_OldPoint_TiltLinear"))
+
 local visionRange = options:addTickBox(
-    "visionRangeEnabled", textOrFallback("UI_OldPoint_VisionRange", "Enable vanilla field of view"), true
+    "visionRangeEnabled", textOrFallback("UI_OldPoint_VisionRange", "Enable vanilla field of view"), true,
+    getText("UI_OldPoint_VisionRangeHelp")
 )
 local visionIndicator = options:addComboBox(
     "visionRangeIndicator", textOrFallback("UI_OldPoint_VisionIndicator", "Field of view indicator"),
@@ -90,33 +118,20 @@ local visionShade = options:addComboBox(
     "visionOutsideStyle", textOrFallback("UI_OldPoint_VisionShade", "Outside field of view"),
     textOrFallback("UI_OldPoint_VisionShadeHelp", "Overhead only. How to show everything your character can't see: outside its viewing angle or behind walls.")
 )
-visionShade:addItem(textOrFallback("UI_OldPoint_VisionShadeNone", "Unchanged"), true)
-visionShade:addItem(textOrFallback("UI_OldPoint_VisionShadeDarken", "Darken (like vanilla)"))
+visionShade:addItem(textOrFallback("UI_OldPoint_VisionShadeNone", "Unchanged"))
+visionShade:addItem(textOrFallback("UI_OldPoint_VisionShadeDarken", "Darken (like vanilla)"), true)
 visionShade:addItem(textOrFallback("UI_OldPoint_VisionShadeGrade", "Desaturate and tint"))
 local visionShadeStrength = options:addSlider(
     "visionOutsideStrength", textOrFallback("UI_OldPoint_VisionShadeStrength", "Outside field of view strength"),
     0, 100, 5, 70,
     textOrFallback("UI_OldPoint_VisionShadeStrengthHelp", "How strongly the area outside your viewing angle is darkened or tinted.")
 )
-local minimumDistance = options:addSlider(
-    "minimumDistance", textOrFallback("UI_OldPoint_MinimumDistance", "Minimum view distance"),
-    10, 600, 1, 88,
-    textOrFallback("UI_OldPoint_DistanceHelp", "100 = reference distance; the closest view makes the character larger; maximum 600")
+local playerOutline = options:addTickBox(
+    "playerOcclusionOutline",
+    textOrFallback("UI_OldPoint_PlayerOutline", "White outline on occluded parts of the player"),
+    false,
+    getText("UI_OldPoint_PlayerOutlineHelp")
 )
-local maximumDistance = options:addSlider(
-    "maximumDistance", textOrFallback("UI_OldPoint_MaximumDistance", "Maximum view distance"),
-    10, 600, 1, 600,
-    textOrFallback("UI_OldPoint_DistanceHelp", "100 = reference distance; the closest view makes the character larger; maximum 600")
-)
-
-local steppedZoom = options:addTickBox("steppedZoom", getText("UI_OldPoint_SteppedZoom"), false)
-local zoomStepSize = options:addSlider("zoomStepSize", getText("UI_OldPoint_ZoomStepSize"), 10, 600, 1, 50)
-
-local memoryPolicy = options:addComboBox("memoryPolicy", textOrFallback("UI_OldPoint_MemoryPolicy", "Memory policy"),
-    textOrFallback("UI_OldPoint_MemoryHelp", "Automatic adjusts Viewpoint cache ceilings for physical RAM. Memory saving uses smaller caches and floor detail. Native keeps Viewpoint budgets. Restart after changing for full effect."))
-memoryPolicy:addItem(textOrFallback("UI_OldPoint_MemoryAuto", "Automatic (physical RAM)"))
-memoryPolicy:addItem(textOrFallback("UI_OldPoint_MemorySaving", "Memory saving"))
-memoryPolicy:addItem(textOrFallback("UI_OldPoint_MemoryNative", "Viewpoint settings"), true)
 
 local hiddenWallOpacity = options:addSlider(
     "hiddenWallOpacity", getText("UI_OldPoint_HiddenWallOpacity"), 0, 50, 1, 20,
@@ -124,7 +139,8 @@ local hiddenWallOpacity = options:addSlider(
 )
 
 local treeClearing = options:addTickBox(
-    "treeClearing", textOrFallback("UI_OldPoint_TreeClearing", "Fade nearby trees"), true
+    "treeClearing", textOrFallback("UI_OldPoint_TreeClearing", "Fade nearby trees"), true,
+    getText("UI_OldPoint_TreeFadeHelp")
 )
 local treeClearingRadius = options:addSlider(
     "treeClearingRadiusExpanded", textOrFallback("UI_OldPoint_TreeClearingRadius", "Tree fade radius (tiles)"),
@@ -144,38 +160,48 @@ local stairView = options:addTickBox(
     textOrFallback("UI_OldPoint_StairViewHelp", "On the upper half of a staircase, show the floor at its top with its lighting and the zombies near the landing, as Peek a View does.")
 )
 
+local aimingSystem = options:addComboBox("aimingSystem", textOrFallback("UI_OldPoint_AimingSystem", "Aiming system"),
+    textOrFallback("UI_OldPoint_AimingSystemHelp", "Changes the crosshair when aiming guns in overhead view. Shots land inside the spread it shows instead of using the vanilla hit chance."))
+aimingSystem:addItem(textOrFallback("UI_OldPoint_AimingVanilla", "Vanilla"), true)
+aimingSystem:addItem(textOrFallback("UI_OldPoint_AimingImproved", "Improved"))
+
 local itemMenu = options:addTickBox("viewpointItemMenu", getText("UI_OldPoint_ItemMenu"), false,
     getText("UI_OldPoint_ItemMenuHelp"))
 
-local backpack = options:addTickBox("controllerBackpack", getText("UI_OldPoint_ControllerBackpack"), false)
+local memoryPolicy = options:addComboBox("memoryPolicy", textOrFallback("UI_OldPoint_MemoryPolicy", "Memory policy"),
+    textOrFallback("UI_OldPoint_MemoryHelp", "Automatic adjusts Viewpoint cache ceilings for physical RAM. Memory saving uses smaller caches and floor detail. Native keeps Viewpoint budgets. Restart after changing for full effect."))
+memoryPolicy:addItem(textOrFallback("UI_OldPoint_MemoryAuto", "Automatic (physical RAM)"))
+memoryPolicy:addItem(textOrFallback("UI_OldPoint_MemorySaving", "Memory saving"))
+memoryPolicy:addItem(textOrFallback("UI_OldPoint_MemoryNative", "Viewpoint settings"), true)
 
-local tiltEnabled = options:addTickBox("tiltEnabled", getText("UI_OldPoint_TiltTilt"), false)
-local tiltFocus = options:addSlider("tiltFocus", getText("UI_OldPoint_TiltFocus"), 0, 100, 1, 50)
-local tiltBand = options:addSlider("tiltBand", getText("UI_OldPoint_TiltBand"), 0, 100, 1, 50)
-local tiltBlurRadius = 75
-local tiltCurve = options:addComboBox("tiltCurve", getText("UI_OldPoint_TiltCurve"))
-local tiltFollow = options:addTickBox("tiltFollow", getText("UI_OldPoint_TiltFollow"), false)
-tiltCurve:addItem(getText("UI_OldPoint_TiltSmooth"), true)
-tiltCurve:addItem(getText("UI_OldPoint_TiltLinear"))
+-- Controller options stay below everything else, and debug options come last.
+local cameraButton = options:addComboBox("controllerCameraButton", getText("UI_OldPoint_PadCameraButton"),
+    getText("UI_OldPoint_PadCameraButtonHelp"))
+cameraButton:addItem("L3")
+cameraButton:addItem("LB", true)
+-- New IDs reset the old percentage-based values once; both menus share these multipliers.
+local padGain = options:addSlider("gamepadAimSpeed", getText("UI_OldPoint_PadGain"), 0.2, 4, 0.1, 1,
+    getText("UI_OldPoint_PadGainHelp"))
+local lockGain = options:addSlider("gamepadLockSpeed", getText("UI_OldPoint_LockGain"), 0.2, 4, 0.1, 1,
+    getText("UI_OldPoint_LockGainHelp"))
+local padAssist = options:addTickBox("gamepadAimAssist", getText("UI_OldPoint_PadAssist"), false,
+    getText("UI_OldPoint_PadAssistHelp"))
+local padHead = options:addTickBox("gamepadAssistHead", getText("UI_OldPoint_PadHead"), false,
+    getText("UI_OldPoint_PadHeadHelp"))
+
+local padLock = options:addTickBox("gamepadTargetLock", getText("UI_OldPoint_PadLock"), false,
+    getText("UI_OldPoint_PadLockHelp"))
+local backpack = options:addTickBox("controllerBackpack", getText("UI_OldPoint_ControllerBackpack"), false,
+    getText("UI_OldPoint_ControllerBackpackHelp"))
 
 local scenePick = options:addTickBox("scenePick", getText("UI_OldPoint_ScenePick"), false,
     getText("UI_OldPoint_ScenePickHelp"))
-local shotLog = options:addTickBox("shotLog", getText("UI_OldPoint_ShotLog"), false)
-local unlimitedAmmo = options:addTickBox("unlimitedAmmo", getText("UI_OldPoint_UnlimitedAmmo"), false)
+local shotLog = options:addTickBox("shotLog", getText("UI_OldPoint_ShotLog"), false,
+    getText("UI_OldPoint_ShotLogHelp"))
+local unlimitedAmmo = options:addTickBox("unlimitedAmmo", getText("UI_OldPoint_UnlimitedAmmo"), false,
+    getText("UI_OldPoint_UnlimitedAmmoHelp"))
 local debugMenu = options:addTickBox("showDebugMenu", getText("UI_OldPoint_ShowDebugMenu"), false,
     getText("UI_OldPoint_ShowDebugMenuHelp"))
-
--- New IDs reset the old percentage-based values once; both menus share these multipliers.
-local padGain = options:addSlider("gamepadAimSpeed", getText("UI_OldPoint_PadGain"), 0.2, 4, 0.1, 1)
-local lockGain = options:addSlider("gamepadLockSpeed", getText("UI_OldPoint_LockGain"), 0.2, 4, 0.1, 1)
-local padAssist = options:addTickBox("gamepadAimAssist", getText("UI_OldPoint_PadAssist"), false)
-local padHead = options:addTickBox("gamepadAssistHead", getText("UI_OldPoint_PadHead"), false)
-
-local padLock = options:addTickBox("gamepadTargetLock", getText("UI_OldPoint_PadLock"), false)
-
-local cameraButton = options:addComboBox("controllerCameraButton", getText("UI_OldPoint_PadCameraButton"))
-cameraButton:addItem("L3")
-cameraButton:addItem("LB", true)
 
 local mirrorOptions = {
     cameraButton,
@@ -226,15 +252,16 @@ local menuLayout = {
         {"GroupCutaway", playerOutline, hiddenWallOpacity, treeClearing, treeClearingRadius, treeTransparency, stairView, hideUnenteredRooms}},
     {"GroupFeatures",
         {"GroupAimSystem", aimingSystem},
-        {"GroupLoot", itemMenu},
-        {"GroupDebug", debugMenu, scenePick, shotLog, unlimitedAmmo}},
+        {"GroupLoot", itemMenu}},
+    {"SettingsPerformance",
+        {"SettingsPerformance", memoryPolicy}},
+    {"SettingsExperimental"},
     {"PadTab",
         {"SettingsAiming", padGain, padAssist, padHead, padLock, lockGain},
         {"GroupLoot", itemMenu, backpack},
         {"GroupPadCamera", cameraButton}},
-    {"SettingsPerformance",
-        {"SettingsPerformance", memoryPolicy}},
-    {"SettingsExperimental"},
+    {"GroupDebug",
+        {"GroupDebug", debugMenu, scenePick, shotLog, unlimitedAmmo}},
 }
 
 local function registerMirror()
@@ -390,7 +417,7 @@ local function applyOptions()
             (tonumber(visionIndicator:getValue()) or 2) - 1)
     end
     if OldPointBridge and OldPointBridge.setVisionShade then
-        OldPointBridge.setVisionShade((tonumber(visionShade:getValue()) or 1) - 1,
+        OldPointBridge.setVisionShade((tonumber(visionShade:getValue()) or 2) - 1,
             tonumber(visionShadeStrength:getValue()) or 70)
     end
     if OldPointBridge and OldPointBridge.setAutomaticCameraModes then
@@ -502,56 +529,75 @@ Events.OnHitZombie.Add(function(zombie, attacker, bodyPart, weapon)
     if OldPointBridge and OldPointBridge.improvedAimHit then OldPointBridge.improvedAimHit(zombie, attacker, bodyPart, weapon) end
 end)
 
--- ModOptions has no conditional-visibility API. Show only the rows for the
--- selected control method; the Delete menu uses native shownWhen predicates.
-local stepLayout
-local function updateStepLayout()
-    local first = rotationKey.element
-    local keys = stepAngle.element
-    local after = viewCycle.element
-    local control = rotationControl.element
-    local stepSlider = zoomStepSize.element
-    local zoomToggle = steppedZoom.element
-    if not first or not keys or not after or not control or not first.parent
-        or not stepSlider or not stepSlider.parent or not zoomToggle then return end
-    local panel = first.parent
-    if not panel:isVisible() then return end
-    if not stepLayout or stepLayout.first ~= first then
-        local startY, keysY, endY = first:getY(), keys:getY(), after:getY()
-        local nodes = {}
-        for _, child in pairs(panel:getChildren()) do
-            nodes[#nodes + 1] = {control=child, y=child:getY(), visible=child:isVisible()}
-        end
-        local zoomY = stepSlider.parent:getY()
-        stepLayout = {first=first, panel=panel, startY=startY, keysY=keysY, endY=endY,
-            zoomY=zoomY, zoomHeight=zoomY - zoomToggle:getY(),
-            height=panel:getScrollHeight(), nodes=nodes}
-    end
-    local keyMode = control.selected == 2
-    local showStep = zoomToggle:isSelected(1)
-    if stepLayout.keyMode == keyMode and stepLayout.showStep == showStep then return end
-    stepLayout.showStep = showStep
-    stepLayout.keyMode = keyMode
-    local mouseHeight = stepLayout.keysY - stepLayout.startY
-    local keyHeight = stepLayout.endY - stepLayout.keysY
-    local shift = keyMode and mouseHeight or keyHeight
-    for _, node in ipairs(stepLayout.nodes) do
-        if node.y >= stepLayout.startY and node.y < stepLayout.keysY then
-            node.control:setVisible(not keyMode and node.visible)
-        elseif node.y >= stepLayout.keysY and node.y < stepLayout.endY then
-            node.control:setVisible(keyMode and node.visible)
-            node.control:setY(node.y - (keyMode and mouseHeight or 0))
-        elseif node.y >= stepLayout.endY then
-            local belowStep = node.y >= stepLayout.zoomY + stepLayout.zoomHeight
-            if node.y >= stepLayout.zoomY and not belowStep then
-                node.control:setVisible(showStep and node.visible)
-            end
-            node.control:setY(node.y - shift - (belowStep and not showStep and stepLayout.zoomHeight or 0))
-        end
-    end
-    panel:setScrollHeight(stepLayout.height - shift - (showStep and 0 or stepLayout.zoomHeight))
+-- The game's own options page has two gaps: no help on drop-down lists, and no way to hide rows that do not
+-- apply. Rows only move inside OldPoint's section, so other mods on the page keep their place.
+local pageRows
+local function rowControl(option)
+    local element = option.element
+    if not element then return nil end
+    -- Key bindings keep a plain table with the button in it. Sliders sit in their own small panel.
+    if element.btn then return element.btn end
+    return option.type == "slider" and element.parent or element
 end
-Events.OnPreUIDraw.Add(updateStepLayout)
+
+local function collectRows(panel)
+    local rows, last = {}, nil
+    for _, option in ipairs(options.data) do
+        local control = rowControl(option)
+        if control then
+            last = {id = option.id, y = control:getY(), kids = {}}
+            rows[#rows + 1] = last
+        end
+    end
+    for i, row in ipairs(rows) do row.height = rows[i + 1] and rows[i + 1].y - row.y or 0 end
+    for _, child in pairs(panel:getChildren()) do
+        for _, row in ipairs(rows) do
+            if math.abs(child:getY() - row.y) < 1 then
+                row.kids[#row.kids + 1] = child
+                break
+            end
+        end
+    end
+    pageRows = #rows > 0 and {panel = panel, rows = rows} or nil
+end
+
+local function updateRows()
+    if not pageRows or not pageRows.panel:isVisible() then return end
+    local keyMode = rotationControl.element.selected == 2
+    local showStep = steppedZoom.element:isSelected(1) == true
+    if pageRows.keyMode == keyMode and pageRows.showStep == showStep then return end
+    pageRows.keyMode, pageRows.showStep = keyMode, showStep
+    local shown = {
+        [rotationKey.id] = not keyMode, [stepAngle.id] = keyMode,
+        [stepLeft.id] = keyMode, [stepRight.id] = keyMode, [zoomStepSize.id] = showStep
+    }
+    local shift = 0
+    for _, row in ipairs(pageRows.rows) do
+        local visible = shown[row.id] ~= false
+        for _, child in ipairs(row.kids) do
+            child:setVisible(visible)
+            -- Move by the difference: another mod may have moved the whole section since.
+            child:setY(child:getY() + shift - (row.shift or 0))
+        end
+        row.shift = shift
+        if not visible then shift = shift - row.height end
+    end
+end
+Events.OnPreUIDraw.Add(updateRows)
+
+if MainOptions and MainOptions.addModOptionsPanel then
+    local addPanel = MainOptions.addModOptionsPanel
+    function MainOptions:addModOptionsPanel(...)
+        local result = addPanel(self, ...)
+        for _, option in ipairs(mirrorOptions) do
+            if option.type == "combobox" and option.tooltip and option.element then
+                option.element:setToolTipMap({defaultTooltip = getText(option.tooltip)})
+            end
+        end
+        collectRows(self.mainPanel)
+        return result
+    end
+end
 
 local function migrateRotationOptions()
     local oldMode
