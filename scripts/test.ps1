@@ -43,7 +43,7 @@ if ($selected -contains 'Hooks') {
     $tests += 'TreeSelectionTest', 'GrassBudgetTest', 'RoomReadTest', 'TileMeshBoundsTest', 'TileVisibilityTest'
     $tests += 'RoomMemoryTest', 'SettingsSyncTest', 'HookInliningTest', 'CameraBlendTest', 'WindowSurfaceTest', 'ProjectionDepthTest', 'SquareObjectsTest', 'VisionHeadingTest', 'ControllerMenuLuaTest', 'GamepadMotionTest'
 }
-$occlusionTests = 'OcclusionRulesTest', 'CutawayGeometryTest', 'CutawayProjectionTest', 'OcclusionPerfTest', 'RoofEdgeBoundsTest', 'RoofAccentsTest', 'StairOcclusionTest'
+$occlusionTests = 'OcclusionRulesTest', 'CutawayGeometryTest', 'CutawayProjectionTest', 'OcclusionPerfTest', 'RoofEdgeBoundsTest', 'RoofAccentsTest', 'StairOcclusionTest', 'RoofUniformStateTest'
 if ($selected -contains 'Occlusion') { $tests += $occlusionTests }
 if ($selected -contains 'Reference') { $tests += 'NativeWallContour', 'NativeWallContourTest', 'CutawayProjectionTest' }
 $testOut = Join-Path $repo 'java\build\suite-tests'

@@ -7,10 +7,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
-import org.lwjgl.opengl.GL20;
 import viewpoint.core.Frame;
 import viewpoint.packs.ModelPacks;
 import viewpoint.packs.PackBind;
+import org.lwjgl.opengl.GL20;
 import viewpoint.platform.GlProgram;
 import viewpoint.render.PackModel;
 import viewpoint.render.SceneData;
@@ -140,6 +140,7 @@ public final class RoofModels {
             OutdoorCutaway.Selection outdoor) {
         var current = StairView.square(player);
         if (current == null || regions.isEmpty()) {
+            RoofUniformState.diagnostic("capture_reset");
             reset(frame.scene);
             clearScan();
             return;
@@ -195,6 +196,9 @@ public final class RoofModels {
                 }
                 var bind = ModelPacks.bind(sprite);
                 if (bind == null || bind.model.state() != PackModel.RESIDENT) {
+                    if (RoofUniformState.DIAGNOSTICS && roofSprite(sprite)) {
+                        RoofUniformState.diagnostic(bind == null ? "roof_sprite_unbound" : "roof_sprite_not_resident");
+                    }
                     continue;
                 }
                 boolean roof = roofObject(object, sprite, bind);
@@ -205,6 +209,7 @@ public final class RoofModels {
                         continue;
                     }
                 }
+                RoofUniformState.diagnostic("roof_candidate");
                 // Never hide a complete packed roof that lies at/below the
                 // player's walking floor. Read existing bounds; do not build.
                 float[] bounds = bind.model.bounds();
@@ -265,6 +270,7 @@ public final class RoofModels {
                     continue;
                 }
                 var source = request.source(square, x, y, z, bind.model);
+                RoofUniformState.diagnostic("roof_selected");
                 sources.add(source);
                 add(models, source);
             }
@@ -315,6 +321,7 @@ public final class RoofModels {
     }
 
     private static void publish(Frame frame, RoofSelection key, Map<PackModel, Map<Chunk, Long>> models, long time) {
+        RoofUniformState.diagnostic(models.isEmpty() ? "published_empty" : "published_nonempty");
         snapshots.put(
                 frame.scene, new State(models, time, key.regions.hashCode(), key.floor, key.x, key.y, key.outdoor));
     }
@@ -323,12 +330,27 @@ public final class RoofModels {
         drawing.remove();
         // Default shadow shaders lack uOPInterior; Iris shadow draws set it to
         // zero. Retain roof shadow casters to avoid changing room illumination.
-        if (!CameraDrawing.drawTopDown() || !program.has("uOPInterior")) {
+        RoofUniformState.diagnostic("begin");
+        if (!CameraDrawing.drawTopDown()) {
+            RoofUniformState.diagnostic("not_overhead");
+            return;
+        }
+        if (!program.has("uOPInterior")) {
+            RoofUniformState.diagnostic("no_uniform");
             return;
         }
         State state = snapshots.get(scene);
-        if (state != null && !state.models.isEmpty()
-                && GL20.glGetUniformi(program.id(), program.location("uOPInterior")) != 0) {
+        if (state == null) {
+            RoofUniformState.diagnostic("no_snapshot");
+            return;
+        }
+        if (state.models.isEmpty()) {
+            RoofUniformState.diagnostic("empty_models");
+            return;
+        }
+        RoofUniformState.diagnostic("eligible");
+        int id = program.id(), location = program.location("uOPInterior");
+        if (RoofUniformState.read(scene, program, id, location, () -> GL20.glGetUniformi(id, location)) != 0) {
             drawing.set(new Drawing(scene, state));
         }
     }

@@ -86,11 +86,16 @@ public final class Interior {
     }
 
     public static void begin(SceneData scene) {
+        RoofUniformState.begin(scene);
         OcclusionRendering.begin(snapshots.get(scene));
     }
 
     public static void end() {
-        OcclusionRendering.end();
+        try {
+            OcclusionRendering.end();
+        } finally {
+            RoofUniformState.end();
+        }
     }
 
     public static void capture(
