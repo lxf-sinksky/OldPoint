@@ -32,6 +32,7 @@ final class OcclusionRendering {
     }
 
     static void uniforms(Object value) {
+        RoofUniformState.invalidate();
         GlProgram program = (GlProgram) value;
         OpeningFade.program(program);
         boolean clear = program.has("uOPNoCameraClear");
@@ -46,11 +47,12 @@ final class OcclusionRendering {
             program.setInt("uOPNoCameraClear", enabled ? 1 : 0);
         }
         if (interior || trees) {
-            upload(program, snapshot, enabled, interior, trees);
+            upload(program, snapshot, enabled, interior, trees, true);
         }
     }
 
     static void irisUniforms(Object value, Object context, boolean shadow) {
+        RoofUniformState.invalidate();
         try {
             GlProgram program = (GlProgram) irisField(value.getClass()).get(value);
             boolean clear = program.has("uOPNoCameraClear");
@@ -69,16 +71,22 @@ final class OcclusionRendering {
                 program.setInt("uOPKeepNearGeometry", enabled ? 1 : 0);
             }
             if (interior || trees) {
-                upload(program, snapshot, enabled, interior, trees);
+                boolean sameScene = context instanceof FrameContext frame && RoofUniformState.belongsTo(frame.scene);
+                upload(program, snapshot, enabled, interior, trees, sameScene);
             }
         } catch (ReflectiveOperationException error) {
             report(error);
         }
     }
 
-    private static void upload(GlProgram p, OcclusionSnapshot s, boolean enabled, boolean interior, boolean trees) {
+    private static void upload(
+            GlProgram p, OcclusionSnapshot s, boolean enabled, boolean interior, boolean trees, boolean knownScope) {
         if (interior) {
-            p.setInt("uOPInterior", enabled ? 1 : 0);
+            int value = enabled ? 1 : 0;
+            p.setInt("uOPInterior", value);
+            if (knownScope) {
+                RoofUniformState.uploaded(p, p.id(), p.location("uOPInterior"), value);
+            }
         }
         if (p.has("uOPHiddenWallOpacity")) {
             p.set("uOPHiddenWallOpacity", hiddenWallOpacity);
